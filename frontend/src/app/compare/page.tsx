@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { AXIS, baseLayout, Chart } from "@/components/chart";
+import { CompareStudio } from "@/components/compare-studio";
 import { GradeBadge, KindLegend, KindMark } from "@/components/provenance";
 import { Button, cx, Dot, Empty, ErrorState, FAMILY_COLOR, inputBase, inputCls, LoadingBlock, PageHeader, Panel, Segmented } from "@/components/ui";
 import { useDisplay, Value } from "@/components/value";
@@ -269,6 +270,8 @@ function ComparePage() {
               </table>
             </div>
           </Panel>
+
+          <CompareStudio systems={c.systems} rows={c.rows} gaps={c.gaps} />
 
           <RowChart c={c} />
 

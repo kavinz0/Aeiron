@@ -2,7 +2,7 @@
 
 _Recovery notes: read this first after a context reset._
 
-**Phase:** 4 complete → starting Phase 5.
+**Phase:** 5 complete → starting Phase 6.
 
 ## Completed
 - v1 platform live (see AUDIT.md for classification).
@@ -13,6 +13,7 @@ _Recovery notes: read this first after a context reset._
 - Phase 3: procedural models for every category (new: afterburning turbojet, turboprop, ramjet, airframe-integrated scramjet, hybrid rocket; ramjet/hybrid labelled as having no linked records). Viewer adds conceptual flow particles (path, duct radius and speed per model; amber after the heat-addition point, cyan for electric; labelled "Not a simulation"), component visibility panel, fullscreen, performance readout (fps, draw calls, triangles), label collision avoidance (re-laid out after fonts load). Parts whose materials were created outside their Part (nacelle vanes, solid/hybrid grain, turbopump volutes) now highlight, fade and clip with it. LOD: particle count, lathe segments, blade counts and shadows scale with the quality setting; WebGL fallback unchanged.
 
 - Phase 4: Simulation Studio on /analysis (#studio): all six calculator relations mirrored client-side in lib/sim.ts with the backend's refusals; ± input ranges give worst-case corner bounds (labelled not statistical); sensitivity sweep chart with band from other inputs; ±10% one-at-a-time sensitivity bars; fill inputs from a stored record at one condition (origin noted, dropped on edit); scenarios saved in this browser (moves to the Notebook in Phase 8) and shareable as ?s= links. Unit converter panel (force, mass, power, pressure, length, TSFC, BSFC).
+- Phase 5: Comparison Studio on /compare: descriptive insights (largest spreads in shared rows, grade-D caution, era span; never a winner), profile radar (only parameters every system has at one condition, each axis scaled to its max, table of %), trade-off scatter (two rows, one condition per axis), history (value against first operation year), data-quality grid (grade mix, values, sources, missing expected parameters). Existing table, row chart, derived values, saved comparisons and reports kept.
 ## Decisions
 - Palette from the brief; Newsreader kept for titles only; Geist/Geist Mono for UI and numbers.
 - Migrations: Alembic with a JSON export backup before each upgrade.
@@ -26,8 +27,8 @@ _Recovery notes: read this first after a context reset._
 - Live data resets until Postgres is connected.
 
 ## Tests
-Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 17, tsc, eslint, build, screenshots 1440/390 of Overview, Database, profile, Explorer (all 10 models, flow, section, explode + hidden part).
+Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 20, tsc, eslint, build, screenshots 1440/390 of Overview, Database, profile, Explorer (all 10 models, flow, section, explode + hidden part).
 Remaining: per-phase.
 
 ## Next exact task
-Phase 5: Comparison Studio on /compare: radar (normalised per parameter, only parameters every selected system has at one condition), trade-off scatter, historical timeline (first operational), data-quality grid per system, rule-based insights that state differences without naming a winner.
+Phase 6: Mission Design Lab on /mission (replace placeholder): 7 steps (mission, vehicle masses, propulsion from a stored record or manual, Δv budget, propellant via Tsiolkovsky, burn time from thrust and mass flow, review). Analytic only, stated assumptions, banner "not for flight planning", orbit diagram, shareable state like the Studio.
