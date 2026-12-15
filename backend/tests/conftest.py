@@ -4,7 +4,8 @@ import tempfile
 import pytest
 
 _tmp = tempfile.mkdtemp()
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
+# TEST_DATABASE_URL runs the suite against Postgres; default is a throwaway SQLite file.
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_tmp}/test.db")
 
 from fastapi.testclient import TestClient  # noqa: E402
 

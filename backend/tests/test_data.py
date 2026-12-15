@@ -103,3 +103,10 @@ def test_csv_round_trip_and_validation(session):
     errs = {e["field"] for e in svc.validate_csv(session, bad)["errors"]}
     assert {"category", "value", "condition", "kind", "source_url", "unit"} <= errs
     assert not svc.validate_csv(session, "a,b\n1,2\n")["ok"]
+
+
+def test_normalize_postgres_urls():
+    from app.db import normalize
+    assert normalize("postgres://u:p@h/db?sslmode=require") == "postgresql+psycopg://u:p@h/db?sslmode=require"
+    assert normalize("postgresql://u@h/db").startswith("postgresql+psycopg://")
+    assert normalize("sqlite:///x.db") == "sqlite:///x.db"
