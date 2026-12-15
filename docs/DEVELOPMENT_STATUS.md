@@ -2,7 +2,7 @@
 
 _Recovery notes: read this first after a context reset._
 
-**Phase:** 7 complete → starting Phase 8.
+**Phase:** 8 complete → starting Phase 9.
 
 ## Completed
 - v1 platform live (see AUDIT.md for classification).
@@ -16,10 +16,11 @@ _Recovery notes: read this first after a context reset._
 - Phase 5: Comparison Studio on /compare: descriptive insights (largest spreads in shared rows, grade-D caution, era span; never a winner), profile radar (only parameters every system has at one condition, each axis scaled to its max, table of %), trade-off scatter (two rows, one condition per axis), history (value against first operation year), data-quality grid (grade mix, values, sources, missing expected parameters). Existing table, row chart, derived values, saved comparisons and reports kept.
 - Phase 6: Mission Design Lab replaces the placeholder: 7 steps (mission, vehicle, propulsion, Δv budget, propellant, burn, review). Δv computed from two-body mechanics (Hohmann, escape, ascent = circular speed + user-entered losses, or custom); no Δv constants invented. Single stage with tank mass proportional to propellant, with the single-stage ceiling refused explicitly. Engine from a stored rocket/electric record or manual. Burn time, accelerations, T/W (lift-off warning), long-burn caveat. To-scale orbit sketch, assumptions, shareable ?m= link. lib/mission.ts tested against textbook LEO→GEO and escape figures.
 - Phase 7: migration 0003 (papers, paper_notes, collections). 8 papers recorded from their NTRS catalogue pages on 2026-12-15 (NEXT LDT, X-43A Mach 10, paraffin/MWCNT hybrid fuel, SSME 30 years, RL10 Atlas→Shuttle/Centaur, SPT-100 at LeRC, F-1, NACA ramjet combustor); inserted by ensure_papers without overwriting. X-51A DTIC report left out: its page gives no authors or date. Library: papers with search/topic, notes, collections. Knowledge graph (/api/graph) from stored links only, deterministic FR layout, type toggles, neighbour list. Data Intelligence: family filter and publication-year chart (/api/trends). Backend 49 tests on SQLite and Postgres.
+- Phase 8: migration 0004 (notebook_entries: title, Markdown body, tags, linked record slugs and paper ids validated on write, optional scenario/mission/comparison share token). /api/notebook CRUD. /notebook page: list with search and tag filter, Markdown editor with preview (safe subset rendered as React elements, no HTML), record and paper pickers, PDF and Markdown export, two-step delete. "Save to notebook" in Simulation Studio, Mission Lab review step and Compare. Server PDFs (fpdf2, core fonts, text only): /api/reports/system/{slug}.pdf, /api/reports/compare.pdf, /api/reports/notebook/{id}.pdf; every record's PDF is rendered in tests. Backend 52 tests on SQLite and Postgres; frontend 26.
 ## Decisions
 - Palette from the brief; Newsreader kept for titles only; Geist/Geist Mono for UI and numbers.
 - Migrations: Alembic with a JSON export backup before each upgrade.
-- PDF: decide in Phase 8 between print route + server PDF (fpdf2) — no client-side canvas screenshots of data.
+- PDF: server-side fpdf2 with core fonts; symbols outside Latin-1 are transliterated (Δ → delta-, ṁ → mdot).
 - Conceptual visuals (flow, unbuilt engines) always labeled "Conceptual".
 
 ## Phases
@@ -33,4 +34,4 @@ Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 
 Remaining: per-phase.
 
 ## Next exact task
-Phase 8: Engineering Notebook (migration 0004: notebook_entries with title, body markdown, tags, links to systems/papers/scenario or mission share tokens; CRUD API; /notebook page replacing placeholder; Studio and Mission "save to notebook") and PDF reports (server-side fpdf2 for system profile and comparison; no screenshots of data).
+Phase 9: global search over papers and notebook entries; QA at 1440/1024/768/390; worst-case data and layout-shift checks; three reviews; final deploy check; ARCHITECTURE_SUMMARY update.

@@ -2,6 +2,7 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Copy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { KindMark } from "@/components/provenance";
+import { SaveToNotebook } from "@/components/notebook";
 import { COND_LABEL, fromRecord, type LoadCond } from "@/components/studio";
 import { Button, cx, inputBase, inputCls, Panel } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
@@ -272,7 +273,19 @@ export function MissionLab() {
                   ))}
                 </tbody>
               </table>
-              <Button size="sm" onClick={share}><Copy size={14} aria-hidden />{copied ? "Link copied" : "Copy link to this plan"}</Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" onClick={share}><Copy size={14} aria-hidden />{copied ? "Link copied" : "Copy link to this plan"}</Button>
+                <SaveToNotebook make={() => ({
+                  title: s.name.trim() || `${KINDS.find((k) => k.value === s.kind)!.label} plan`, tags: ["mission"], systems: [], papers: [],
+                  attachment: { kind: "mission", ref: b64(s), label: s.name.trim() || "Mission plan" },
+                  body: [`Mission: ${KINDS.find((k) => k.value === s.kind)!.label}`, "",
+                    `- Total Δv: ${total ? `${formatNumber(total / 1000, 4)} km/s (margin ${s.margin || 0}%)` : "not set"}`,
+                    `- Engine: ${s.origin || (pos(s.thrust) ? `${s.engines} × ${formatNumber(num(s.thrust), 4)} N, Isp ${s.isp} s (entered)` : "not set")}`,
+                    `- Propellant: ${r ? kg(r.mp) : result && !result.ok ? "not reachable with one stage" : "not computed"}`,
+                    `- Initial mass: ${r ? kg(r.m0) : "not computed"}`, `- Burn time: ${r ? duration(r.burn) : "not computed"}`, "",
+                    "Educational estimate, not for flight planning. Two-body Earth orbits, impulsive burns, ideal rocket equation, one stage."].join("\n"),
+                })} />
+              </div>
             </div>
           )}
           <div className="flex justify-between border-t border-line pt-4">

@@ -35,7 +35,7 @@ def test_legacy_database_is_stamped_backed_up_and_upgraded(tmp_path):
     run("""
         from app.db import Base, engine, SessionLocal
         from app.seed import seed
-        tables = [t for n, t in Base.metadata.tables.items() if n not in ("favorites", "papers", "paper_notes", "collections")]
+        tables = [t for n, t in Base.metadata.tables.items() if n not in ("favorites", "papers", "paper_notes", "collections", "notebook_entries")]
         Base.metadata.create_all(engine, tables=tables)
         with SessionLocal() as s: seed(s)
     """, db, tmp_path)

@@ -84,7 +84,7 @@ function QuickActions() {
 
 type Note = { id: number; action: string; subject: string; at: string };
 const SEEN_KEY = "aerion.notificationsSeen";
-const NOTE_LABEL: Record<string, string> = { imported: "Data imported", compared: "Comparison run", seeded: "Reference data refreshed", saved: "Saved", annotated: "Paper annotated" };
+const NOTE_LABEL: Record<string, string> = { imported: "Data imported", compared: "Comparison run", seeded: "Reference data refreshed", saved: "Saved", annotated: "Paper annotated", noted: "Notebook entry added" };
 
 function Notifications() {
   const { open, setOpen, ref } = usePopover();

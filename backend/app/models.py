@@ -136,3 +136,17 @@ class Collection(Base):
     name: Mapped[str] = mapped_column(String(120), unique=True)
     paper_ids: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class NotebookEntry(Base):
+    """A user's engineering note: markdown text plus links to records, papers and a saved scenario, mission or comparison."""
+    __tablename__ = "notebook_entries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    systems: Mapped[list] = mapped_column(JSON, default=list)  # system slugs
+    papers: Mapped[list] = mapped_column(JSON, default=list)  # paper ids
+    attachment: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # {kind, ref, label}
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

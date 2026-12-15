@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { AXIS, baseLayout, Chart } from "@/components/chart";
 import { CompareStudio } from "@/components/compare-studio";
+import { PDF_LINK, SaveToNotebook } from "@/components/notebook";
 import { GradeBadge, KindLegend, KindMark } from "@/components/provenance";
 import { Button, cx, Dot, Empty, ErrorState, FAMILY_COLOR, inputBase, inputCls, LoadingBlock, PageHeader, Panel, Segmented } from "@/components/ui";
 import { useDisplay, Value } from "@/components/value";
@@ -190,6 +191,7 @@ function ComparePage() {
         title="Compare systems"
         lede="Up to six systems side by side. Values sit in the same row only when they share a parameter and a condition, so a sea-level figure is never lined up against a vacuum one."
         actions={c && <>
+          <a href={`/api/reports/compare.pdf?${slugs.map((s) => `slugs=${encodeURIComponent(s)}`).join("&")}`} download className={PDF_LINK.replace("h-8", "h-9").replace("text-[12px]", "text-[13px]")}><Download size={14} aria-hidden />Report (PDF)</a>
           <Button variant="quiet" onClick={report}><Download size={14} aria-hidden />Report (.md)</Button>
           <Button variant="quiet" onClick={() => download(`aerion-comparison-${slugs.join("-")}.json`, JSON.stringify(c, null, 2), "application/json")}><Download size={14} aria-hidden />JSON</Button>
         </>}
@@ -318,6 +320,11 @@ function ComparePage() {
                 <input id="cmp-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={c.systems.map((s) => s.name).join(" vs ")} className={inputCls} />
                 <Button variant="primary" onClick={save}><Save size={14} aria-hidden />Save</Button>
               </div>
+              <div className="mt-2"><SaveToNotebook make={() => ({
+                title: name.trim() || c!.systems.map((x) => x.name).join(" vs "), tags: ["comparison"], systems: slugs, papers: [],
+                attachment: { kind: "comparison", ref: slugs.join(","), label: c!.systems.map((x) => x.name).join(" vs ") },
+                body: "## Observations\n\n- \n\nValues are compared only within one row (same parameter and condition).",
+              })} /></div>
               <p aria-live="polite" className="mt-2 text-[12px] text-text-3">{msg ?? "Saved comparisons appear on the Overview and on this page."}</p>
               <div className="mt-4"><SavedList saved={saved.data?.items} bySlug={bySlug} onOpen={setSlugs} onDelete={remove} bare /></div>
             </Panel>

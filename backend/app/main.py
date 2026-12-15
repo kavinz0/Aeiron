@@ -6,14 +6,14 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from . import calc, migrate, services as svc
-from . import research
+from . import notebook, reports, research
 from .papers import ensure_papers
 from .db import SessionLocal, get_session
 from .models import SavedComparison, Source, Spec, System
@@ -346,3 +346,89 @@ def knowledge_graph(db: DB):
 @app.get("/api/trends")
 def publication_trends(db: DB):
     return research.trends(db)
+
+
+# ---------------------------------------------------------------- engineering notebook
+class AttachmentIn(BaseModel):
+    kind: Literal["scenario", "mission", "comparison"]
+    ref: str = Field(min_length=1, max_length=4000)
+    label: str = Field("", max_length=200)
+
+
+class EntryIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    body: str = Field("", max_length=50000)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    systems: list[str] = Field(default_factory=list, max_length=20)
+    papers: list[str] = Field(default_factory=list, max_length=20)
+    attachment: AttachmentIn | None = None
+
+
+@app.get("/api/notebook")
+def notebook_entries(db: DB, q: str = "", tag: str = ""):
+    return {"items": notebook.list_entries(db, q, tag)}
+
+
+@app.post("/api/notebook", status_code=201)
+def create_entry(body: EntryIn, db: DB):
+    try:
+        return notebook.create_entry(db, body.model_dump())
+    except ValueError as e:
+        bad(e)
+
+
+@app.get("/api/notebook/{eid}")
+def get_entry(eid: int, db: DB):
+    try:
+        return notebook.entry_dict(notebook.get_entry(db, eid))
+    except LookupError as e:
+        bad(e, 404)
+
+
+@app.put("/api/notebook/{eid}")
+def update_entry(eid: int, body: EntryIn, db: DB):
+    try:
+        return notebook.update_entry(db, eid, body.model_dump())
+    except LookupError as e:
+        bad(e, 404)
+    except ValueError as e:
+        bad(e)
+
+
+@app.delete("/api/notebook/{eid}", status_code=204)
+def delete_entry(eid: int, db: DB):
+    try:
+        notebook.delete_entry(db, eid)
+    except LookupError as e:
+        bad(e, 404)
+
+
+# ---------------------------------------------------------------- PDF reports
+def _pdf(data: bytes, name: str) -> Response:
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.get("/api/reports/system/{slug}.pdf")
+def system_report(slug: str, db: DB):
+    try:
+        return _pdf(reports.system_pdf(db, slug), f"aerion-{slug}.pdf")
+    except LookupError as e:
+        bad(e, 404)
+
+
+@app.get("/api/reports/compare.pdf")
+def comparison_report(db: DB, slugs: Annotated[list[str], Query()]):
+    try:
+        return _pdf(reports.comparison_pdf(db, slugs), "aerion-comparison.pdf")
+    except LookupError as e:
+        bad(e, 404)
+    except ValueError as e:
+        bad(e)
+
+
+@app.get("/api/reports/notebook/{eid}.pdf")
+def notebook_report(eid: int, db: DB):
+    try:
+        return _pdf(reports.notebook_pdf(notebook.get_entry(db, eid)), f"aerion-note-{eid}.pdf")
+    except LookupError as e:
+        bad(e, 404)

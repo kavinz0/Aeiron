@@ -1,5 +1,6 @@
 "use client";
-import { AlertTriangle, ArrowLeft, Columns3, ExternalLink, Rotate3d, Star } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Columns3, ExternalLink, FileText, Rotate3d, Star } from "lucide-react";
+import { PDF_LINK } from "@/components/notebook";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -135,6 +136,7 @@ export default function ProfilePage() {
                 <Star size={14} aria-hidden className={fav ? "fill-amber text-amber" : ""} />{fav ? "Favorited" : "Favorite"}
               </Button>
               {model && <Link href={`/explorer?category=${d.category}`}><Button size="sm"><Rotate3d size={14} aria-hidden />View architecture</Button></Link>}
+              <a href={`/api/reports/system/${d.slug}.pdf`} download className={PDF_LINK}><FileText size={14} aria-hidden />PDF</a>
               <Button size="sm" variant="primary" onClick={() => router.push(`/compare?s=${d.slug}`)}><Columns3 size={14} aria-hidden />Compare</Button>
             </div>
           </div>

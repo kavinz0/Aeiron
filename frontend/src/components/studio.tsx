@@ -3,6 +3,7 @@ import { Copy, Database, Save, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AXIS, baseLayout, Chart } from "@/components/chart";
 import { KindMark } from "@/components/provenance";
+import { SaveToNotebook } from "@/components/notebook";
 import { Button, cx, inputBase, inputCls, Panel } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { bounds, decodeScenario, encodeScenario, evaluate, INPUTS, RELATIONS, SimError, sweep, tornado, type InKey, type Rel, type Scenario } from "@/lib/sim";
@@ -57,7 +58,7 @@ export function SimulationStudio() {
   const systems = useApi<{ items: SystemSummary[] }>("/api/systems?sort=name");
   const [pick, setPick] = useState({ slug: "", cond: "vacuum" as LoadCond });
 
-  // a shared link (?s=…) restores the exact inputs; saved scenarios live in this browser until the Notebook lands
+  // a shared link (?s=…) restores the exact inputs; saved scenarios live in this browser; "Save to notebook" stores one in the database
   useEffect(() => {
     const t = new URLSearchParams(location.search).get("s");
     const fromUrl = t ? decodeScenario(t) : null;
@@ -237,6 +238,14 @@ export function SimulationStudio() {
             <input aria-label="Scenario name" placeholder="Scenario name" value={s.name} onChange={(e) => set({ name: e.target.value })} className={cx(inputBase, "w-56")} />
             <Button size="sm" onClick={save} disabled={!ok}><Save size={14} aria-hidden />Save scenario</Button>
             <Button size="sm" onClick={share} disabled={!ok}><Copy size={14} aria-hidden />{copied ? "Link copied" : "Copy link"}</Button>
+            <SaveToNotebook disabled={!ok} make={() => ({
+              title: s.name.trim() || r.label, tags: ["scenario"], systems: [], papers: [],
+              attachment: { kind: "scenario", ref: encodeScenario(s), label: s.name.trim() || r.label },
+              body: [`Relation: ${r.label}`, "", `**${r.output}: ${ok ? show(ok.y, u) : "–"} ${u === "-" ? "" : u}**` +
+                (ok && ok.b.hi - ok.b.lo > 0 ? ` (worst-case range ${show(ok.b.lo, u)} to ${show(ok.b.hi, u)})` : ""), "", "## Inputs",
+                ...r.inputs.map((k) => `- ${INPUTS[k].label}: ${s.values[k]} ${unitOf(k, s)}${Number(s.unc[k]) > 0 ? ` ±${s.unc[k]}%` : ""}`),
+                ...(s.origin ? ["", `Inputs loaded from ${s.origin}.`] : []), "", "Analytic relation computed in the browser by AERION; educational estimate."].join("\n"),
+            })} />
           </div>
           {saved.length > 0 && (
             <div className="overflow-x-auto">
