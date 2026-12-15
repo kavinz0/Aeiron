@@ -13,6 +13,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from . import calc, migrate, services as svc
+from . import research
+from .papers import ensure_papers
 from .db import SessionLocal, get_session
 from .models import SavedComparison, Source, Spec, System
 from .seed import seed
@@ -32,6 +34,7 @@ def ensure_db() -> None:
     with SessionLocal() as s:
         if s.scalar(select(System.id).limit(1)) is None:
             seed(s)
+        ensure_papers(s)
     _ready = True
 
 
@@ -254,3 +257,92 @@ def import_commit(body: ImportIn, db: DB):
         return svc.commit_csv(db, body.csv)
     except ValueError as e:
         bad(e, 422)
+
+
+# ---------------------------------------------------------------- research library
+@app.get("/api/papers")
+def papers(db: DB, q: str = "", topic: str = "", system: str = "", collection: int | None = None):
+    return {"items": research.list_papers(db, q, topic, system, collection)}
+
+
+@app.get("/api/papers/{pid}")
+def paper(pid: str, db: DB):
+    try:
+        return research.get_paper(db, pid)
+    except LookupError as e:
+        bad(e, 404)
+
+
+class NoteIn(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/api/papers/{pid}/notes", status_code=201)
+def add_note(pid: str, body: NoteIn, db: DB):
+    if not body.text.strip():
+        bad(ValueError("Note is empty"))
+    try:
+        return research.add_note(db, pid, body.text)
+    except LookupError as e:
+        bad(e, 404)
+
+
+@app.delete("/api/notes/{nid}", status_code=204)
+def delete_note(nid: int, db: DB):
+    try:
+        research.delete_note(db, nid)
+    except LookupError as e:
+        bad(e, 404)
+
+
+class CollectionIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+@app.get("/api/collections")
+def collections(db: DB):
+    return {"items": research.list_collections(db)}
+
+
+@app.post("/api/collections", status_code=201)
+def create_collection(body: CollectionIn, db: DB):
+    if not body.name.strip():
+        bad(ValueError("Name is empty"))
+    try:
+        return research.create_collection(db, body.name)
+    except ValueError as e:
+        bad(e, 409)
+
+
+@app.delete("/api/collections/{cid}", status_code=204)
+def delete_collection(cid: int, db: DB):
+    try:
+        research.delete_collection(db, cid)
+    except LookupError as e:
+        bad(e, 404)
+
+
+@app.put("/api/collections/{cid}/papers/{pid}")
+def add_to_collection(cid: int, pid: str, db: DB):
+    try:
+        return research.set_membership(db, cid, pid, True)
+    except LookupError as e:
+        bad(e, 404)
+
+
+@app.delete("/api/collections/{cid}/papers/{pid}")
+def remove_from_collection(cid: int, pid: str, db: DB):
+    try:
+        return research.set_membership(db, cid, pid, False)
+    except LookupError as e:
+        bad(e, 404)
+
+
+@app.get("/api/graph")
+def knowledge_graph(db: DB):
+    return research.graph(db)
+
+
+@app.get("/api/trends")
+def publication_trends(db: DB):
+    return research.trends(db)

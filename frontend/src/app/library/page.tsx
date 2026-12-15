@@ -6,6 +6,8 @@ import { GRADE_TEXT, GradeBadge, KIND_LABEL, KindMark } from "@/components/prove
 import { Button, cx, Empty, ErrorState, inputBase, inputCls, LoadingBlock, PageHeader, Panel, Segmented } from "@/components/ui";
 import { api, ApiError, download, useApi } from "@/lib/api";
 import type { Grade, Kind, Source } from "@/lib/types";
+import { KnowledgeGraph } from "@/components/knowledge-graph";
+import { Papers } from "@/components/papers";
 
 const TYPE_LABEL: Record<string, string> = {
   agency: "Space or defence agency", manufacturer: "Manufacturer", regulator: "Regulator", university: "University",
@@ -225,10 +227,12 @@ function ImportExport() {
 export default function LibraryPage() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-8">
-      <PageHeader title="Research library" lede="Every source behind the dataset, the rules used to grade it, and the way to bring your own data in."
+      <PageHeader title="Research library" lede="Research papers, the knowledge graph linking them to the dataset, every source behind the values, the grading rules, and the way to bring your own data in."
         actions={<nav aria-label="On this page" className="flex gap-1">
-          {[["#method", "Grading method"], ["#import", "Import and export"]].map(([h, l]) => <a key={h} href={h} className="inline-flex h-9 items-center rounded-[var(--radius-control)] px-3 text-[13px] text-text-2 hover:bg-surface-2 hover:text-text">{l}</a>)}
+          {[["#papers", "Papers"], ["#graph", "Knowledge graph"], ["#method", "Grading method"], ["#import", "Import and export"]].map(([h, l]) => <a key={h} href={h} className="inline-flex h-9 items-center rounded-[var(--radius-control)] px-3 text-[13px] text-text-2 hover:bg-surface-2 hover:text-text">{l}</a>)}
         </nav>} />
+      <Papers />
+      <KnowledgeGraph />
       <Sources />
       <Method />
       <ImportExport />

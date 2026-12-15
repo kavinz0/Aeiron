@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { AXIS, baseLayout, Chart } from "@/components/chart";
 import { GradeBadge, KIND_LABEL, KindMark } from "@/components/provenance";
-import { cx, Dot, ErrorState, FAMILY_COLOR, LoadingBlock, PageHeader, Panel } from "@/components/ui";
+import { cx, Dot, ErrorState, FAMILY_COLOR, LoadingBlock, PageHeader, Panel, Segmented } from "@/components/ui";
 import { useDisplay } from "@/components/value";
 import { useApi } from "@/lib/api";
 import { FAMILY_HEX } from "@/lib/plots";
@@ -178,27 +178,60 @@ function Provenance({ p }: { p: Intel["provenance"] }) {
   );
 }
 
+function Trends() {
+  const { data } = useApi<{ papers: [number, number][]; sources: [number, number][]; undated_sources: number }>("/api/trends");
+  const fig = useMemo(() => data && ({
+    data: [
+      { type: "bar", name: "Papers", x: data.papers.map((p) => p[0]), y: data.papers.map((p) => p[1]), marker: { color: "#ffb547" }, hovertemplate: "%{x}: %{y} paper(s)<extra></extra>" },
+      { type: "bar", name: "Dated sources", x: data.sources.map((p) => p[0]), y: data.sources.map((p) => p[1]), marker: { color: "#168bff" }, hovertemplate: "%{x}: %{y} source(s)<extra></extra>" },
+    ],
+    layout: baseLayout({ barmode: "group", margin: { l: 36, r: 8, t: 28, b: 36 }, xaxis: { ...AXIS, tickformat: "d", exponentformat: "none", separatethousands: false }, yaxis: { ...AXIS, dtick: 1, title: { ...AXIS.title, text: "Count" } } }),
+  }), [data]);
+  return (
+    <Panel title="Publication years" aside="Papers and sources in the library">
+      {!fig ? <LoadingBlock rows={4} /> : <Chart data={fig.data} layout={fig.layout} height={240} label="Bar chart of papers and dated sources by publication year" filename="aerion-publication-years" />}
+      {data && <p className="mt-2 text-[12px] text-text-3">{data.undated_sources} sources (mostly web pages) carry no publication date and are not shown. Small counts: read this as coverage, not a trend in the field.</p>}
+    </Panel>
+  );
+}
+
+const FAMILY_OPTS = [{ value: "all", label: "All" }, { value: "chemical_rocket", label: "Chemical" }, { value: "electric", label: "Electric" }, { value: "air_breathing", label: "Air-breathing" }];
+
 export default function IntelligencePage() {
   const { data, error, loading, reload } = useApi<Intel>("/api/intelligence");
   const fam = useMemo(() => Object.fromEntries((data?.distribution ?? []).map((d) => [d.category, d.family])), [data]);
+  const [family, setFamily] = useState("all");
+  const v = useMemo(() => {
+    if (!data) return null;
+    const keep = (cat: string) => family === "all" || fam[cat] === family;
+    return {
+      distribution: data.distribution.filter((d) => keep(d.category)), completeness: data.completeness.filter((c) => keep(c.category)),
+      category_stats: data.category_stats.filter((c) => keep(c.category)), timeline: data.timeline.filter((t) => keep(t.category)),
+    };
+  }, [data, fam, family]);
   return (
     <div className="mx-auto max-w-[1400px]">
-      <PageHeader title="Data intelligence" lede="What the dataset covers, how well, and where the sources run out." />
+      <PageHeader title="Data intelligence" lede="What the dataset covers, how well, and where the sources run out."
+        actions={<Segmented size="sm" label="Propulsion family" value={family} onChange={setFamily} options={FAMILY_OPTS} />} />
       {error && <ErrorState error={error} onRetry={reload} />}
       {loading && !data && <Panel><LoadingBlock rows={10} label="Analysing dataset" /></Panel>}
-      {data && (
+      {data && v && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <Distribution d={data.distribution} />
-            <Provenance p={data.provenance} />
+            <Distribution d={v.distribution} />
+            <div className="min-w-0">
+              <Provenance p={data.provenance} />
+              {family !== "all" && <p className="mt-2 text-[12px] text-text-3">Provenance, gaps and manufacturers cover all families.</p>}
+            </div>
           </div>
-          <Completeness c={data.completeness} />
+          <Completeness c={v.completeness} />
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
             <div className="min-w-0 space-y-6">
-              <Stats s={data.category_stats} />
-              {data.timeline.length > 0 && <Timeline t={data.timeline} fam={fam} />}
+              <Stats s={v.category_stats} />
+              {v.timeline.length > 0 && <Timeline t={v.timeline} fam={fam} />}
             </div>
             <div className="space-y-6">
+              <Trends />
               <Panel title="Research gaps" aside={<span className="num">{data.gaps.length}</span>}>
                 <ul className="space-y-2 text-[13px] text-text-2">
                   {data.gaps.map((g) => <li key={g.text} className="flex gap-2"><span aria-hidden className={cx("mt-1.5 size-1.5 shrink-0 rounded-full", g.type === "empty_category" ? "bg-amber" : "bg-text-3")} />{g.text}</li>)}

@@ -14,6 +14,7 @@ from app import migrate  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
+from app.papers import ensure_papers  # noqa: E402
 from app.seed import seed  # noqa: E402
 
 
@@ -25,6 +26,7 @@ def session():
     migrate.upgrade()  # tests run on the migrated schema, not create_all
     with SessionLocal() as s:
         seed(s)
+        ensure_papers(s)
         yield s
 
 

@@ -2,7 +2,7 @@
 
 _Recovery notes: read this first after a context reset._
 
-**Phase:** 6 complete → starting Phase 7.
+**Phase:** 7 complete → starting Phase 8.
 
 ## Completed
 - v1 platform live (see AUDIT.md for classification).
@@ -15,6 +15,7 @@ _Recovery notes: read this first after a context reset._
 - Phase 4: Simulation Studio on /analysis (#studio): all six calculator relations mirrored client-side in lib/sim.ts with the backend's refusals; ± input ranges give worst-case corner bounds (labelled not statistical); sensitivity sweep chart with band from other inputs; ±10% one-at-a-time sensitivity bars; fill inputs from a stored record at one condition (origin noted, dropped on edit); scenarios saved in this browser (moves to the Notebook in Phase 8) and shareable as ?s= links. Unit converter panel (force, mass, power, pressure, length, TSFC, BSFC).
 - Phase 5: Comparison Studio on /compare: descriptive insights (largest spreads in shared rows, grade-D caution, era span; never a winner), profile radar (only parameters every system has at one condition, each axis scaled to its max, table of %), trade-off scatter (two rows, one condition per axis), history (value against first operation year), data-quality grid (grade mix, values, sources, missing expected parameters). Existing table, row chart, derived values, saved comparisons and reports kept.
 - Phase 6: Mission Design Lab replaces the placeholder: 7 steps (mission, vehicle, propulsion, Δv budget, propellant, burn, review). Δv computed from two-body mechanics (Hohmann, escape, ascent = circular speed + user-entered losses, or custom); no Δv constants invented. Single stage with tank mass proportional to propellant, with the single-stage ceiling refused explicitly. Engine from a stored rocket/electric record or manual. Burn time, accelerations, T/W (lift-off warning), long-burn caveat. To-scale orbit sketch, assumptions, shareable ?m= link. lib/mission.ts tested against textbook LEO→GEO and escape figures.
+- Phase 7: migration 0003 (papers, paper_notes, collections). 8 papers recorded from their NTRS catalogue pages on 2026-12-15 (NEXT LDT, X-43A Mach 10, paraffin/MWCNT hybrid fuel, SSME 30 years, RL10 Atlas→Shuttle/Centaur, SPT-100 at LeRC, F-1, NACA ramjet combustor); inserted by ensure_papers without overwriting. X-51A DTIC report left out: its page gives no authors or date. Library: papers with search/topic, notes, collections. Knowledge graph (/api/graph) from stored links only, deterministic FR layout, type toggles, neighbour list. Data Intelligence: family filter and publication-year chart (/api/trends). Backend 49 tests on SQLite and Postgres.
 ## Decisions
 - Palette from the brief; Newsreader kept for titles only; Geist/Geist Mono for UI and numbers.
 - Migrations: Alembic with a JSON export backup before each upgrade.
@@ -32,4 +33,4 @@ Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 
 Remaining: per-phase.
 
 ## Next exact task
-Phase 7: Research Library papers (verified NTRS/ESA/AIAA open records only; each with URL checked), annotations and collections (need migration 0003), knowledge graph from DB relationships (systems, sources, manufacturers, categories, papers), Data Intelligence filters and publication trends.
+Phase 8: Engineering Notebook (migration 0004: notebook_entries with title, body markdown, tags, links to systems/papers/scenario or mission share tokens; CRUD API; /notebook page replacing placeholder; Studio and Mission "save to notebook") and PDF reports (server-side fpdf2 for system profile and comparison; no screenshots of data).

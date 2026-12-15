@@ -103,3 +103,36 @@ class Favorite(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     system_id: Mapped[int] = mapped_column(ForeignKey("systems.id", ondelete="CASCADE"), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Paper(Base):
+    """A research paper or report, recorded from its catalogue page. Never generated."""
+    __tablename__ = "papers"
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    title: Mapped[str] = mapped_column(String(400))
+    authors: Mapped[list] = mapped_column(JSON)
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    venue: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    doc_type: Mapped[str] = mapped_column(String(40))
+    url: Mapped[str] = mapped_column(String(500))
+    report_number: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    topics: Mapped[list] = mapped_column(JSON)  # category keys
+    systems: Mapped[list] = mapped_column(JSON)  # system slugs it concerns
+    verified: Mapped[str] = mapped_column(String(20))  # date the catalogue page was checked
+    origin: Mapped[str] = mapped_column(String(10), default="seed")
+
+
+class PaperNote(Base):
+    __tablename__ = "paper_notes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    paper_id: Mapped[str] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Collection(Base):
+    __tablename__ = "collections"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    paper_ids: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
