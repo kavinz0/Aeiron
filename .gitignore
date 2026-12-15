@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/aerion.db
+.venv/
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+.vercel
+*.tsbuildinfo

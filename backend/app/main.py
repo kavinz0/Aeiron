@@ -1,0 +1,206 @@
+from __future__ import annotations
+
+import os
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from . import calc, services as svc
+from .db import SessionLocal, engine, get_session
+from .models import Base, SavedComparison, Source, Spec, System
+from .seed import seed
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    Base.metadata.create_all(engine)
+    with SessionLocal() as s:
+        if s.scalar(select(System.id).limit(1)) is None:
+            seed(s)  # empty database: load the curated dataset
+    yield
+
+
+app = FastAPI(title="AERION API", version="1.0.0", lifespan=lifespan,
+              description="Aerospace propulsion data with provenance. All values in SI units.")
+app.add_middleware(CORSMiddleware, allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
+                   allow_methods=["*"], allow_headers=["*"])
+DB = Annotated[Session, Depends(get_session)]
+
+
+@app.exception_handler(SQLAlchemyError)
+async def db_error(_: Request, exc: SQLAlchemyError):
+    return JSONResponse(status_code=503, content={"detail": "The database could not complete the request. Try again; if it persists, re-run the seed."})
+
+
+def bad(e: Exception, code=400):
+    raise HTTPException(status_code=code, detail=str(e))
+
+
+@app.get("/api/health")
+def health(db: DB):
+    return {"status": "ok", "systems": len(db.scalars(select(System.id)).all())}
+
+
+@app.get("/api/overview")
+def overview(db: DB):
+    return svc.overview(db)
+
+
+@app.get("/api/facets")
+def facets(db: DB):
+    return svc.facets(db)
+
+
+@app.get("/api/systems")
+def systems(db: DB, q: str | None = None, family: Annotated[list[str] | None, Query()] = None,
+            category: Annotated[list[str] | None, Query()] = None, country: Annotated[list[str] | None, Query()] = None,
+            status: Annotated[list[str] | None, Query()] = None, thrust_min: float | None = None,
+            thrust_max: float | None = None, thrust_condition: str | None = None, isp_min: float | None = None,
+            isp_max: float | None = None, power_min: float | None = None, power_max: float | None = None,
+            sort: str = "name", order: Literal["asc", "desc"] = "asc"):
+    try:
+        items = svc.search(db, q, family, category, country, status, thrust_min, thrust_max, thrust_condition,
+                           isp_min, isp_max, power_min, power_max, sort, order)
+    except ValueError as e:
+        bad(e)
+    return {"items": items, "total": len(items)}
+
+
+@app.get("/api/systems/{slug}")
+def system(slug: str, db: DB, track: bool = True):
+    d = svc.system_detail(db, slug, record_view=track)
+    if d is None:
+        raise HTTPException(404, f"No propulsion system with id '{slug}'")
+    return d
+
+
+@app.get("/api/sources")
+def sources(db: DB):
+    rel: dict[str, set] = {}
+    for sp, name in db.execute(select(Spec, System.name).join(System)):
+        if sp.source_id:
+            rel.setdefault(sp.source_id, set()).add(name)
+    for s in db.scalars(select(System).where(System.first_operational_source.is_not(None))):
+        rel.setdefault(s.first_operational_source, set()).add(s.name)
+    return {"items": [svc.source_dict(s, sorted(rel.get(s.id, []))) for s in db.scalars(select(Source).order_by(Source.organization))]}
+
+
+@app.get("/api/performance")
+def performance(db: DB):
+    return {"points": svc.performance_points(db)}
+
+
+@app.get("/api/intelligence")
+def intelligence(db: DB):
+    return svc.intelligence(db)
+
+
+class CompareIn(BaseModel):
+    slugs: list[str] = Field(min_length=2, max_length=6)
+
+
+@app.post("/api/compare")
+def compare(body: CompareIn, db: DB):
+    try:
+        return svc.compare(db, body.slugs)
+    except LookupError as e:
+        bad(e, 404)
+    except ValueError as e:
+        bad(e)
+
+
+@app.get("/api/compare/report", response_class=PlainTextResponse)
+def report(db: DB, slugs: Annotated[list[str], Query()]):
+    try:
+        md = svc.report_markdown(db, slugs)
+    except LookupError as e:
+        bad(e, 404)
+    except ValueError as e:
+        bad(e)
+    return PlainTextResponse(md, media_type="text/markdown",
+                             headers={"Content-Disposition": 'attachment; filename="aerion-comparison.md"'})
+
+
+class SaveIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    slugs: list[str] = Field(min_length=2, max_length=6)
+
+
+@app.get("/api/comparisons")
+def comparisons(db: DB):
+    return {"items": svc.list_comparisons(db)}
+
+
+@app.post("/api/comparisons", status_code=201)
+def save(body: SaveIn, db: DB):
+    try:
+        return svc.save_comparison(db, body.name, body.slugs)
+    except ValueError as e:
+        bad(e)
+
+
+@app.delete("/api/comparisons/{cid}", status_code=204)
+def delete(cid: int, db: DB):
+    c = db.get(SavedComparison, cid)
+    if c is None:
+        raise HTTPException(404, "Saved comparison not found")
+    db.delete(c)
+    db.commit()
+
+
+class CalcIn(BaseModel):
+    relation: Literal["isp", "mass_flow", "exhaust_velocity", "thrust_to_weight", "electric_efficiency", "jet_power"]
+    thrust_n: float | None = None
+    mdot_kg_s: float | None = None
+    isp_s: float | None = None
+    mass_kg: float | None = None
+    input_power_w: float | None = None
+
+
+@app.post("/api/calc")
+def calculate(body: CalcIn):
+    fns = {
+        "isp": lambda: calc.specific_impulse(body.thrust_n, body.mdot_kg_s),
+        "mass_flow": lambda: calc.mass_flow(body.thrust_n, body.isp_s),
+        "exhaust_velocity": lambda: calc.exhaust_velocity(body.isp_s),
+        "thrust_to_weight": lambda: calc.thrust_to_weight(body.thrust_n, body.mass_kg),
+        "electric_efficiency": lambda: calc.electric_thruster_efficiency(body.thrust_n, body.isp_s, body.input_power_w),
+        "jet_power": lambda: calc.jet_power(body.thrust_n, body.isp_s),
+    }
+    try:
+        r = fns[body.relation]()
+    except calc.CalcError as e:
+        raise HTTPException(422, str(e))
+    return {"value": r.value, "unit": r.unit, "formula": r.formula, "assumptions": list(r.assumptions)}
+
+
+@app.get("/api/export")
+def export(db: DB, format: Literal["csv", "json"] = "csv"):
+    if format == "csv":
+        return PlainTextResponse(svc.export_csv(db), media_type="text/csv",
+                                 headers={"Content-Disposition": 'attachment; filename="aerion-dataset.csv"'})
+    return JSONResponse(svc.export_json(db), headers={"Content-Disposition": 'attachment; filename="aerion-dataset.json"'})
+
+
+class ImportIn(BaseModel):
+    csv: str = Field(max_length=2_000_000)
+
+
+@app.post("/api/import/preview")
+def import_preview(body: ImportIn, db: DB):
+    return svc.validate_csv(db, body.csv)
+
+
+@app.post("/api/import/commit")
+def import_commit(body: ImportIn, db: DB):
+    try:
+        return svc.commit_csv(db, body.csv)
+    except ValueError as e:
+        bad(e, 422)
