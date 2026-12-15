@@ -10,3 +10,4 @@ out/
 !.env.example
 .vercel
 *.tsbuildinfo
+backend/backups/

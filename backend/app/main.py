@@ -12,9 +12,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from . import calc, services as svc
-from .db import SessionLocal, engine, get_session
-from .models import Base, SavedComparison, Source, Spec, System
+from . import calc, migrate, services as svc
+from .db import SessionLocal, get_session
+from .models import SavedComparison, Source, Spec, System
 from .seed import seed
 
 
@@ -22,13 +22,13 @@ _ready = False
 
 
 def ensure_db() -> None:
-    """Create tables and load the curated dataset into an empty database, once per process.
+    """Migrate the schema to head and load the curated dataset into an empty database, once per process.
 
     Called from lifespan and lazily per request, because serverless hosts may not run lifespan."""
     global _ready
     if _ready:
         return
-    Base.metadata.create_all(engine)
+    migrate.upgrade()
     with SessionLocal() as s:
         if s.scalar(select(System.id).limit(1)) is None:
             seed(s)

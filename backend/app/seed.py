@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import seed_data as D
-from .models import Activity, Base, SeedMeta, Source, Spec, System
+from .models import Activity, SeedMeta, Source, Spec, System
 from .params import CATEGORIES, PARAMETERS
 from .units import SI_UNIT, to_si
 
@@ -23,7 +23,7 @@ def spec_row(s: dict) -> dict:
 
 
 def seed(session: Session) -> dict:
-    Base.metadata.create_all(session.get_bind())
+    """Load the curated dataset. The schema must already exist (see app.migrate)."""
     added = updated = skipped = 0
     for sid, title, org, url, typ, pub, notes in D.SOURCES:
         src = session.get(Source, sid)
@@ -65,6 +65,8 @@ def seed(session: Session) -> dict:
 
 
 if __name__ == "__main__":
+    from . import migrate
     from .db import SessionLocal
+    migrate.upgrade()
     with SessionLocal() as s:
         print(seed(s))
