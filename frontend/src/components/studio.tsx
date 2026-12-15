@@ -11,8 +11,8 @@ import { convert, formatNumber, UNIT_FACTORS } from "@/lib/units";
 
 const STORE = "aerion.scenarios";
 const DEFAULT: Scenario = { name: "", rel: "isp", values: {}, units: { thrust_n: "kN", mass_kg: "kg", input_power_w: "kW" }, unc: {} };
-const COND_LABEL = { vacuum: "vacuum", sea_level: "sea level", operating_point: "electric operating point" } as const;
-type LoadCond = keyof typeof COND_LABEL;
+export const COND_LABEL = { vacuum: "vacuum", sea_level: "sea level", operating_point: "electric operating point" } as const;
+export type LoadCond = keyof typeof COND_LABEL;
 
 function unitOf(k: InKey, s: Scenario) { return s.units[k] ?? INPUTS[k].units[0]; }
 function si(k: InKey, s: Scenario) { return convert(Number(s.values[k]), unitOf(k, s), INPUTS[k].si); }
@@ -28,7 +28,10 @@ function readSaved(): Scenario[] {
 }
 
 /** Picks inputs from one stored record at one condition: thrust, Isp and power must share it; mass is condition-free. */
-function fromRecord(d: SystemDetail, cond: LoadCond): { values: Scenario["values"]; units: Scenario["units"]; note: string } | null {
+// stored SI values carry conversion noise (110093.48497…); 7 significant figures is beyond any source's precision
+const sig = (v: number) => String(+v.toPrecision(7));
+
+export function fromRecord(d: SystemDetail, cond: LoadCond): { values: Scenario["values"]; units: Scenario["units"]; note: string } | null {
   const at = d.specs.filter((s) => s.condition === cond);
   const thrust = at.find((s) => s.parameter === "thrust");
   const op = cond === "operating_point" ? thrust?.operating_point : undefined;
@@ -36,10 +39,10 @@ function fromRecord(d: SystemDetail, cond: LoadCond): { values: Scenario["values
   const isp = same("isp"), power = same("power"), mass = d.specs.find((s) => s.parameter === "mass");
   if (!thrust && !isp) return null;
   const values: Scenario["values"] = {}, units: Scenario["units"] = {};
-  if (thrust) { values.thrust_n = String(thrust.value); units.thrust_n = "N"; }
-  if (isp) values.isp_s = String(isp.value);
-  if (power) { values.input_power_w = String(power.value); units.input_power_w = "W"; }
-  if (mass) { values.mass_kg = String(mass.value); units.mass_kg = "kg"; }
+  if (thrust) { values.thrust_n = sig(thrust.value); units.thrust_n = "N"; }
+  if (isp) values.isp_s = sig(isp.value);
+  if (power) { values.input_power_w = sig(power.value); units.input_power_w = "W"; }
+  if (mass) { values.mass_kg = sig(mass.value); units.mass_kg = "kg"; }
   const approx = [thrust, isp, power, mass].some((s) => s?.bound);
   return { values, units, note: `${d.name}, ${COND_LABEL[cond]}${op ? ` (${op})` : ""}${approx ? ", includes approximate values" : ""}` };
 }

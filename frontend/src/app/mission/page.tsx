@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Empty, PageHeader } from "@/components/ui";
+import { MissionLab } from "@/components/mission-lab";
+import { PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Mission Design Lab" };
 
 export default function Page() {
   return (
-    <>
-      <PageHeader title="Mission Design Lab" lede="Plan a mission step by step. Pick a mission type, set payload and destination, compare propulsion options, and compute Δv, propellant mass and burn time with stated assumptions." />
-      <Empty title="Not built yet" action={<Link href="/analysis#calculator" className="text-[13px] text-accent-ink hover:underline">Use the calculator in Performance Analysis meanwhile</Link>}>
-        This section is scheduled for phase 6 of the current build plan. Nothing here is simulated or filled with sample data.
-      </Empty>
-    </>
+    <div className="mx-auto max-w-[1400px]">
+      <PageHeader title="Mission Design Lab" lede="Size a single-stage mission step by step: Δv from orbital mechanics, propellant from the rocket equation, burn time from thrust. Every number shows how it was computed. Educational, not for flight planning." />
+      <MissionLab />
+    </div>
   );
 }

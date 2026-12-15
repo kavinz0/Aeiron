@@ -2,7 +2,7 @@
 
 _Recovery notes: read this first after a context reset._
 
-**Phase:** 5 complete → starting Phase 6.
+**Phase:** 6 complete → starting Phase 7.
 
 ## Completed
 - v1 platform live (see AUDIT.md for classification).
@@ -14,6 +14,7 @@ _Recovery notes: read this first after a context reset._
 
 - Phase 4: Simulation Studio on /analysis (#studio): all six calculator relations mirrored client-side in lib/sim.ts with the backend's refusals; ± input ranges give worst-case corner bounds (labelled not statistical); sensitivity sweep chart with band from other inputs; ±10% one-at-a-time sensitivity bars; fill inputs from a stored record at one condition (origin noted, dropped on edit); scenarios saved in this browser (moves to the Notebook in Phase 8) and shareable as ?s= links. Unit converter panel (force, mass, power, pressure, length, TSFC, BSFC).
 - Phase 5: Comparison Studio on /compare: descriptive insights (largest spreads in shared rows, grade-D caution, era span; never a winner), profile radar (only parameters every system has at one condition, each axis scaled to its max, table of %), trade-off scatter (two rows, one condition per axis), history (value against first operation year), data-quality grid (grade mix, values, sources, missing expected parameters). Existing table, row chart, derived values, saved comparisons and reports kept.
+- Phase 6: Mission Design Lab replaces the placeholder: 7 steps (mission, vehicle, propulsion, Δv budget, propellant, burn, review). Δv computed from two-body mechanics (Hohmann, escape, ascent = circular speed + user-entered losses, or custom); no Δv constants invented. Single stage with tank mass proportional to propellant, with the single-stage ceiling refused explicitly. Engine from a stored rocket/electric record or manual. Burn time, accelerations, T/W (lift-off warning), long-burn caveat. To-scale orbit sketch, assumptions, shareable ?m= link. lib/mission.ts tested against textbook LEO→GEO and escape figures.
 ## Decisions
 - Palette from the brief; Newsreader kept for titles only; Geist/Geist Mono for UI and numbers.
 - Migrations: Alembic with a JSON export backup before each upgrade.
@@ -27,8 +28,8 @@ _Recovery notes: read this first after a context reset._
 - Live data resets until Postgres is connected.
 
 ## Tests
-Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 20, tsc, eslint, build, screenshots 1440/390 of Overview, Database, profile, Explorer (all 10 models, flow, section, explode + hidden part).
+Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 24, tsc, eslint, build, screenshots 1440/390 of Overview, Database, profile, Explorer (all 10 models, flow, section, explode + hidden part).
 Remaining: per-phase.
 
 ## Next exact task
-Phase 6: Mission Design Lab on /mission (replace placeholder): 7 steps (mission, vehicle masses, propulsion from a stored record or manual, Δv budget, propellant via Tsiolkovsky, burn time from thrust and mass flow, review). Analytic only, stated assumptions, banner "not for flight planning", orbit diagram, shareable state like the Studio.
+Phase 7: Research Library papers (verified NTRS/ESA/AIAA open records only; each with URL checked), annotations and collections (need migration 0003), knowledge graph from DB relationships (systems, sources, manufacturers, categories, papers), Data Intelligence filters and publication trends.
