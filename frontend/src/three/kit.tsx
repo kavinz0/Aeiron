@@ -1,6 +1,5 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
@@ -38,6 +37,7 @@ export interface ViewerState {
   order: Record<string, number>;
   names: Record<string, string>;
   register: (id: string, obj: THREE.Object3D | null) => void;
+  registerAnchor: (id: string, obj: THREE.Object3D | null) => void;
 }
 export const ViewerCtx = createContext<ViewerState | null>(null);
 export const useViewer = () => useContext(ViewerCtx)!;
@@ -55,6 +55,7 @@ export function Part({ id, explode, anchor, children }: {
 }) {
   const v = useViewer();
   const group = useRef<THREE.Group>(null);
+  const anchorRef = useRef<THREE.Object3D>(null);
   const invalidate = useThree((s) => s.invalidate);
   const mats = useMemo(() => new Map<MatKey, THREE.Material>(), []);
   const getMat = useMemo(() => (k: MatKey) => {
@@ -81,7 +82,11 @@ export function Part({ id, explode, anchor, children }: {
     invalidate();
   }, [mats, isSel, isHover, v.selected, v.section, invalidate]);
   useEffect(() => () => mats.forEach((m) => m.dispose()), [mats]);
-  useLayoutEffect(() => { v.register(id, group.current); return () => v.register(id, null); }, [id, v]);
+  const { register, registerAnchor } = v;
+  useLayoutEffect(() => {
+    register(id, group.current); registerAnchor(id, anchorRef.current);
+    return () => { register(id, null); registerAnchor(id, null); };
+  }, [id, register, registerAnchor]);
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -106,44 +111,21 @@ export function Part({ id, explode, anchor, children }: {
       onClick={(e) => { e.stopPropagation(); v.select(isSel ? null : id); }}
     >
       <MatCtx.Provider value={getMat}>{children}</MatCtx.Provider>
-      <Marker id={id} position={anchor} />
+      <object3D ref={anchorRef} position={anchor} />
     </group>
-  );
-}
-
-function Marker({ id, position }: { id: string; position: [number, number, number] }) {
-  const v = useViewer();
-  const n = v.order[id];
-  const on = v.selected === id;
-  if (n === undefined) return null;
-  return (
-    <Html position={position} center zIndexRange={[20, 0]} style={{ pointerEvents: "auto" }}>
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); v.select(on ? null : id); }}
-        onPointerEnter={() => v.setHovered(id)} onPointerLeave={() => v.setHovered(null)}
-        aria-pressed={on} aria-label={`${n}. ${v.names[id]}`}
-        className={
-          "flex cursor-pointer items-center gap-1.5 rounded-full border py-0.5 pr-2 pl-0.5 text-[11px] whitespace-nowrap backdrop-blur transition-colors " +
-          (on ? "border-accent bg-accent/25 text-white" : "border-white/15 bg-black/55 text-[#d6dce4] hover:border-white/35") +
-          (v.labels || on ? "" : " pr-0.5")
-        }
-      >
-        <span className="num grid size-[18px] place-items-center rounded-full bg-white/10 text-[10px]">{n}</span>
-        {(v.labels || on) && <span>{v.names[id]}</span>}
-      </button>
-    </Html>
   );
 }
 
 // ---------------------------------------------------------------- geometry helpers
 export function useLathe(points: [number, number][], segments = 64) {
+  // callers pass inline arrays, so memoise on their content rather than identity
+  const key = JSON.stringify(points);
   return useMemo(() => {
-    const g = new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segments);
+    const pts = JSON.parse(key) as [number, number][];
+    const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segments);
     g.computeVertexNormals();
     return g;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(points), segments]);
+  }, [key, segments]);
 }
 
 export function Lathe({ points, mat, segments }: { points: [number, number][]; mat: MatKey; segments?: number }) {
@@ -205,9 +187,9 @@ export function Around({ count, radius, y, children, tilt = 0 }: { count: number
 
 export function Tube({ points, radius, mat }: { points: [number, number, number][]; radius: number; mat: MatKey }) {
   const v = useViewer();
-  const g = useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 48, radius, v.quality === "low" ? 8 : 14),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(points), radius, v.quality]);
+  const key = JSON.stringify(points), low = v.quality === "low";
+  const g = useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3((JSON.parse(key) as [number, number, number][]).map((p) => new THREE.Vector3(...p))), 48, radius, low ? 8 : 14),
+    [key, radius, low]);
   useEffect(() => () => g.dispose(), [g]);
   return <mesh geometry={g} material={useMat(mat)} castShadow />;
 }

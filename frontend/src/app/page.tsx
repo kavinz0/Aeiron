@@ -75,7 +75,7 @@ export default function OverviewPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
         <div className="overflow-hidden rounded-[var(--radius-panel)] border border-line bg-bg">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line px-5 pt-5 pb-4">
             <div className="max-w-[60ch]">
@@ -121,7 +121,7 @@ export default function OverviewPage() {
         </Panel>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
         <Panel title="Recently explored" aside={<Link href="/database" className="hover:text-text">Open database</Link>} pad={false}>
           <div className="p-2">
             {loading ? <div className="p-2"><LoadingBlock rows={5} /></div> : o && o.recently_explored.length ? (

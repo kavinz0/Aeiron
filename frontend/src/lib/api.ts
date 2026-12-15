@@ -41,6 +41,7 @@ export function useApi<T>(path: string | null) {
       .catch((e: ApiError) => { if (id === seq.current) setError(e); })
       .finally(() => { if (id === seq.current) setLoading(false); });
   }, [path]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching syncs with an external system
   useEffect(load, [load]);
   return { data, error, loading, reload: load };
 }

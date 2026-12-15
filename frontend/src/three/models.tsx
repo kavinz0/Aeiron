@@ -77,7 +77,7 @@ function bell(): [number, number][] {
   return [...pts, ...back];
 }
 function LiquidRocket() {
-  const nozzle = useMemo(bell, []);
+  const nozzle = useMemo(() => bell(), []);
   return (
     <group position={[0, 0.3, 0]}>
       <Part id="feedlines" explode={[-0.9, 0.9, 0]} anchor={[-0.55, 2.3, 0.2]}>
@@ -130,7 +130,7 @@ function starGrain(): THREE.ExtrudeGeometry {
   return g;
 }
 function SolidMotor() {
-  const grain = useMemo(starGrain, []);
+  const grain = useMemo(() => starGrain(), []);
   useEffect(() => () => grain.dispose(), [grain]);
   const propellant = useMat("propellant");
   return (

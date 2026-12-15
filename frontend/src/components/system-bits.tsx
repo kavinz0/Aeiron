@@ -22,7 +22,7 @@ export function SystemRow({ s, meta }: { s: SystemSummary; meta?: React.ReactNod
       <Link href={`/database/${s.slug}`} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 rounded-[var(--radius-control)] px-3 py-2.5 transition-colors hover:bg-surface-2 sm:grid-cols-[minmax(160px,1.1fr)_minmax(0,1.6fr)_auto]">
         <span className="min-w-0">
           <span className="block truncate text-[13px] font-medium text-text">{s.name}</span>
-          <span className="flex items-center gap-1.5 truncate text-[12px] text-text-3"><Dot color={FAMILY_COLOR[s.family]} />{s.category_label}<span aria-hidden>,</span> {s.manufacturer}</span>
+          <span className="flex items-center gap-1.5 truncate text-[12px] text-text-3"><Dot color={FAMILY_COLOR[s.family]} /><span className="truncate">{s.category_label}{s.manufacturer && `, ${s.manufacturer}`}</span></span>
         </span>
         <span className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:row-start-1"><SpecsInline s={s} /></span>
         <span className="col-start-2 row-start-1 flex items-center gap-3 text-[12px] text-text-3 sm:col-start-3">

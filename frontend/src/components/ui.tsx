@@ -113,8 +113,9 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
-export const inputCls =
-  "h-9 w-full rounded-[var(--radius-control)] border border-line-strong bg-bg px-3 text-[13px] text-text placeholder:text-text-3 transition-colors hover:border-text-3/50 focus:border-accent focus:outline-none";
+export const inputBase =
+  "h-9 rounded-[var(--radius-control)] border border-line-strong bg-bg px-3 text-[13px] text-text placeholder:text-text-3 transition-colors hover:border-text-3/50 focus:border-accent focus:outline-none";
+export const inputCls = `${inputBase} w-full`;
 
 export function Dot({ color }: { color: string }) {
   return <span aria-hidden className="inline-block size-2 shrink-0 rounded-full" style={{ background: color }} />;

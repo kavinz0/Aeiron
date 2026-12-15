@@ -30,17 +30,17 @@ function Explorer() {
     <>
       <PageHeader title="Propulsion Explorer"
         lede="Inspect how each propulsion architecture works, then jump to the sourced records that represent it. Models are procedural, built to show function, not any one engine's exact geometry." />
-      <div className="grid gap-6 xl:grid-cols-[200px_minmax(0,1fr)_320px]">
-        <nav aria-label="Propulsion categories" className="flex flex-col gap-5">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[200px_minmax(0,1fr)_320px]">
+        <nav aria-label="Propulsion categories" className="-mx-1 flex gap-6 overflow-x-auto px-1 pb-1 xl:mx-0 xl:flex-col xl:gap-5 xl:overflow-visible xl:px-0">
           {GROUPS.map((g) => (
-            <div key={g.id}>
+            <div key={g.id} className="shrink-0">
               <p className="mb-1.5 px-2.5 text-[12px] text-text-3">{g.label}</p>
               {g.categories.length === 0 ? <p className="px-2.5 text-[12px] text-text-3">No sourced records yet</p> : (
-                <ul className="flex flex-col gap-0.5">
+                <ul className="flex gap-0.5 xl:flex-col">
                   {g.categories.map((c) => (
                     <li key={c}>
                       <button onClick={() => go(c)} aria-current={c === category ? "true" : undefined}
-                        className={cx("flex h-8 w-full cursor-pointer items-center justify-between rounded-[var(--radius-control)] px-2.5 text-[13px] transition-colors",
+                        className={cx("flex h-8 w-full cursor-pointer items-center justify-between gap-3 whitespace-nowrap rounded-[var(--radius-control)] px-2.5 text-[13px] transition-colors",
                           c === category ? "bg-surface-2 text-text shadow-[inset_0_0_0_1px_var(--line)]" : "text-text-2 hover:bg-surface hover:text-text")}>
                         <span className="flex items-center gap-2">{label(c)}</span>
                         <span className="num text-[11px] text-text-3">{count(c)}</span>

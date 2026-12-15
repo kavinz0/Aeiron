@@ -103,6 +103,27 @@ export interface ViewerProps {
   fallback: React.ReactNode;
 }
 
+type Anchors = Map<string, THREE.Object3D>;
+type Buttons = Map<string, HTMLElement>;
+const _v = new THREE.Vector3();
+
+/** Projects each part's anchor to canvas pixels and moves its DOM marker; runs only on rendered frames. */
+function MarkerProjector({ anchors, buttons }: { anchors: React.RefObject<Anchors>; buttons: React.RefObject<Buttons> }) {
+  const { camera, size } = useThree();
+  useFrame(() => {
+    for (const [id, el] of buttons.current) {
+      const a = anchors.current.get(id);
+      if (!a) { el.style.visibility = "hidden"; continue; }
+      a.getWorldPosition(_v).project(camera);
+      const off = _v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05;
+      el.style.visibility = off ? "hidden" : "visible";
+      el.style.transform = `translate(${((_v.x + 1) / 2) * size.width}px, ${((1 - _v.y) / 2) * size.height}px) translate(-50%, -50%)`;
+      el.style.zIndex = String(Math.round((1 - _v.z) * 1000));
+    }
+  });
+  return null;
+}
+
 export default function Viewer({ model, selected, onSelect, compact, autoRotate, className, fallback }: ViewerProps) {
   const { settings, reducedMotion } = useSettings();
   const quality = settings.quality === "static" ? "low" : settings.quality;
@@ -115,6 +136,10 @@ export default function Viewer({ model, selected, onSelect, compact, autoRotate,
   const [labels, setLabels] = useState(!compact);
   const controls = useRef<OrbitImpl | null>(null);
   const parts = useRef(new Map<string, THREE.Object3D>());
+  const anchors = useRef<Anchors>(new Map());
+  const buttons = useRef<Buttons>(new Map());
+  const register = useCallback((id: string, obj: THREE.Object3D | null) => { if (obj) parts.current.set(id, obj); else parts.current.delete(id); }, []);
+  const registerAnchor = useCallback((id: string, obj: THREE.Object3D | null) => { if (obj) anchors.current.set(id, obj); else anchors.current.delete(id); }, []);
   const camGoal = useMemo(() => new THREE.Vector3(...def.camera.position), [def]);
   const [goal, setGoal] = useState<Goal>({ pos: camGoal, target: new THREE.Vector3(...def.camera.target), n: 0 });
 
@@ -144,8 +169,8 @@ export default function Viewer({ model, selected, onSelect, compact, autoRotate,
     selected, hovered, setHovered, select: onSelect, explode: explode ? 1 : 0, section, labels, reducedMotion, quality,
     order: Object.fromEntries(def.components.map((c, i) => [c.id, i + 1])),
     names: Object.fromEntries(def.components.map((c) => [c.id, c.name])),
-    register: (id, obj) => { if (obj) parts.current.set(id, obj); else parts.current.delete(id); },
-  }), [selected, hovered, onSelect, explode, section, labels, reducedMotion, quality, def]);
+    register, registerAnchor,
+  }), [selected, hovered, onSelect, explode, section, labels, reducedMotion, quality, def, register, registerAnchor]);
 
   if (webgl === false || lost || settings.quality === "static") {
     return (
@@ -186,7 +211,33 @@ export default function Viewer({ model, selected, onSelect, compact, autoRotate,
             <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={2.4} maxDistance={18}
               enablePan={!compact} autoRotate={spin && !selected} autoRotateSpeed={0.5} maxPolarAngle={Math.PI * 0.92} />
             <Rig goal={goal} controls={controls} />
+            <MarkerProjector anchors={anchors} buttons={buttons} />
           </Canvas>
+        )}
+        {webgl && (
+          <div className="pointer-events-none absolute inset-0 isolate overflow-hidden">
+            {def.components.map((c, i) => {
+              const on = selected === c.id;
+              return (
+                <button
+                  key={c.id} type="button" style={{ visibility: "hidden" }}
+                  ref={(el) => { if (el) buttons.current.set(c.id, el); else buttons.current.delete(c.id); }}
+                  onClick={() => onSelect(on ? null : c.id)}
+                  onPointerEnter={() => setHovered(c.id)} onPointerLeave={() => setHovered(null)}
+                  onFocus={() => setHovered(c.id)} onBlur={() => setHovered(null)}
+                  aria-pressed={on} aria-label={`${i + 1}. ${c.name}`}
+                  className={cx(
+                    "pointer-events-auto absolute top-0 left-0 flex cursor-pointer items-center gap-1.5 rounded-full border py-0.5 pl-0.5 text-[11px] whitespace-nowrap backdrop-blur transition-colors",
+                    on ? "border-accent bg-accent/25 text-white" : "border-white/15 bg-black/55 text-[#d6dce4] hover:border-white/35",
+                    labels || on ? "pr-2" : "pr-0.5",
+                  )}
+                >
+                  <span className="num grid size-[18px] place-items-center rounded-full bg-white/10 text-[10px]">{i + 1}</span>
+                  {(labels || on) && <span>{c.name}</span>}
+                </button>
+              );
+            })}
+          </div>
         )}
         <div role="toolbar" aria-label="3D view controls"
           className="absolute top-3 right-3 flex items-center gap-0.5 rounded-[8px] border border-white/10 bg-black/45 p-1 backdrop-blur-md">

@@ -77,3 +77,7 @@ a { text-underline-offset: 3px; }
 
 @keyframes skeleton { from { opacity: 0.45 } to { opacity: 0.8 } }
 .skeleton { background: var(--surface-2); border-radius: 4px; animation: skeleton 0.9s ease-in-out infinite alternate; }
+
+/* Absolutely positioned descendants (e.g. sr-only labels inside wide tables) escape a scroll
+   container unless it is their containing block, which widens the page on small screens. */
+.overflow-x-auto, .overflow-auto { position: relative; }

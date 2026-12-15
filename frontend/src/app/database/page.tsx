@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { GradeBadge, KindLegend } from "@/components/provenance";
-import { Button, Dot, Empty, ErrorState, FAMILY_COLOR, inputCls, LoadingBlock, PageHeader, cx } from "@/components/ui";
+import { Button, Dot, Empty, ErrorState, FAMILY_COLOR, inputBase, inputCls, LoadingBlock, PageHeader, cx } from "@/components/ui";
 import { Value } from "@/components/value";
 import { download, api, useApi } from "@/lib/api";
 import type { Facets, Headline, SystemSummary } from "@/lib/types";
@@ -120,7 +120,7 @@ function Database() {
           <Button size="sm" onClick={async () => download("aerion-dataset.csv", await api<string>("/api/export?format=csv"), "text/csv")}><Download size={14} aria-hidden />CSV</Button>
           <Button size="sm" onClick={async () => download("aerion-dataset.json", JSON.stringify(await api("/api/export?format=json"), null, 2), "application/json")}><Download size={14} aria-hidden />JSON</Button>
         </>} />
-      <div className="grid gap-6 lg:grid-cols-[232px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[232px_minmax(0,1fr)]">
         <aside className="hidden lg:block" aria-label="Filters">{filters}</aside>
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -128,7 +128,7 @@ function Database() {
             <Button className="lg:hidden" onClick={() => setShowFilters(true)}><SlidersHorizontal size={14} aria-hidden />Filters{active.length ? ` (${active.length})` : ""}</Button>
             <div className="ml-auto flex items-center gap-2">
               <label className="sr-only" htmlFor="sort">Sort by</label>
-              <select id="sort" value={sort} onChange={(e) => setParam((p) => p.set("sort", e.target.value))} className={cx(inputCls, "w-auto")}>
+              <select id="sort" value={sort} onChange={(e) => setParam((p) => p.set("sort", e.target.value))} className={cx(inputBase, "w-auto")}>
                 {facets?.sorts.map((s) => <option key={s.key} value={s.key}>Sort: {s.label}{s.available ? ` (${s.available} with data)` : ""}</option>)}
               </select>
               <Button aria-label={order === "asc" ? "Ascending, switch to descending" : "Descending, switch to ascending"} onClick={() => setParam((p) => p.set("order", order === "asc" ? "desc" : "asc"))}>

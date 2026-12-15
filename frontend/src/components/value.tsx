@@ -1,4 +1,5 @@
 "use client";
+import { useCallback } from "react";
 import { useSettings } from "@/lib/settings";
 import type { Headline, Spec } from "@/lib/types";
 import { autoUnit, convert, formatNumber, QUANTITY_OF_SI } from "@/lib/units";
@@ -7,14 +8,15 @@ import { cx } from "./ui";
 
 export function useDisplay() {
   const { settings } = useSettings();
-  return (si: number, siUnit: string) => {
+  const units = settings.units;
+  return useCallback((si: number, siUnit: string) => {
     const q = QUANTITY_OF_SI[siUnit];
-    const pref = q ? settings.units[q] : undefined;
+    const pref = q ? units[q] : undefined;
     const unit = !pref || pref === "auto" ? autoUnit(si, siUnit) : pref;
     if (siUnit === "-") return { value: si, unit: "", text: formatNumber(si) };
     const v = convert(si, siUnit, unit);
     return { value: v, unit, text: formatNumber(v) };
-  };
+  }, [units]);
 }
 
 export function Value({ v, className, mark = true, unitClass }: {
