@@ -2,7 +2,7 @@
 
 _Recovery notes: read this first after a context reset._
 
-**Phase:** 8 complete → starting Phase 9.
+**Phase:** 9 complete. All phases 0–9 delivered; remaining items are listed under Next task.
 
 ## Completed
 - v1 platform live (see AUDIT.md for classification).
@@ -17,6 +17,7 @@ _Recovery notes: read this first after a context reset._
 - Phase 6: Mission Design Lab replaces the placeholder: 7 steps (mission, vehicle, propulsion, Δv budget, propellant, burn, review). Δv computed from two-body mechanics (Hohmann, escape, ascent = circular speed + user-entered losses, or custom); no Δv constants invented. Single stage with tank mass proportional to propellant, with the single-stage ceiling refused explicitly. Engine from a stored rocket/electric record or manual. Burn time, accelerations, T/W (lift-off warning), long-burn caveat. To-scale orbit sketch, assumptions, shareable ?m= link. lib/mission.ts tested against textbook LEO→GEO and escape figures.
 - Phase 7: migration 0003 (papers, paper_notes, collections). 8 papers recorded from their NTRS catalogue pages on 2026-12-15 (NEXT LDT, X-43A Mach 10, paraffin/MWCNT hybrid fuel, SSME 30 years, RL10 Atlas→Shuttle/Centaur, SPT-100 at LeRC, F-1, NACA ramjet combustor); inserted by ensure_papers without overwriting. X-51A DTIC report left out: its page gives no authors or date. Library: papers with search/topic, notes, collections. Knowledge graph (/api/graph) from stored links only, deterministic FR layout, type toggles, neighbour list. Data Intelligence: family filter and publication-year chart (/api/trends). Backend 49 tests on SQLite and Postgres.
 - Phase 8: migration 0004 (notebook_entries: title, Markdown body, tags, linked record slugs and paper ids validated on write, optional scenario/mission/comparison share token). /api/notebook CRUD. /notebook page: list with search and tag filter, Markdown editor with preview (safe subset rendered as React elements, no HTML), record and paper pickers, PDF and Markdown export, two-step delete. "Save to notebook" in Simulation Studio, Mission Lab review step and Compare. Server PDFs (fpdf2, core fonts, text only): /api/reports/system/{slug}.pdf, /api/reports/compare.pdf, /api/reports/notebook/{id}.pdf; every record's PDF is rendered in tests. Backend 52 tests on SQLite and Postgres; frontend 26.
+- Phase 9: Cmd+K search also finds papers (opens the Library filtered to it) and notebook entries. QA screenshots of all 11 routes at 1440, 1024, 768 and 390: fixed record-page action row overflow on phones, Mission Lab three-column squeeze at 1024 (aside now drops under the steps below xl), palette focus ring (global :focus-visible moved into @layer base so utilities can override it). Worst-case notebook data (unbroken 180-char title, 300-char word, long tag) wraps on phones and renders to PDF. ARCHITECTURE_SUMMARY rewritten.
 ## Decisions
 - Palette from the brief; Newsreader kept for titles only; Geist/Geist Mono for UI and numbers.
 - Migrations: Alembic with a JSON export backup before each upgrade.
@@ -34,4 +35,4 @@ Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 
 Remaining: per-phase.
 
 ## Next exact task
-Phase 9: global search over papers and notebook entries; QA at 1440/1024/768/390; worst-case data and layout-shift checks; three reviews; final deploy check; ARCHITECTURE_SUMMARY update.
+Hosted Postgres (Neon via Vercel Marketplace) is waiting on the owner to install it; until then user data on Vercel resets when the function's /tmp is recycled. After install: confirm DATABASE_URL/POSTGRES_URL is set, redeploy, and check that a notebook entry survives a redeploy.

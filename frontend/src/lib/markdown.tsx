@@ -54,5 +54,5 @@ export function Markdown({ text }: { text: string }) {
     for (; i < lines.length && lines[i].trim() && !/^(#{1,3}\s|[-*]\s|\d+\.\s|```)/.test(lines[i]); i++) para.push(lines[i]);
     blocks.push(<p key={k}>{para.map((t, j) => <Fragment key={j}>{j > 0 && <br />}{inline(t, `${k}-${j}`)}</Fragment>)}</p>);
   }
-  return <div className="space-y-3 text-[14px] leading-relaxed text-text-2">{blocks}</div>;
+  return <div className="space-y-3 text-[14px] leading-relaxed text-text-2 [overflow-wrap:anywhere]">{blocks}</div>;
 }

@@ -136,7 +136,7 @@ export function MissionLab() {
 
   const r = result?.ok ? result : null;
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)_320px]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_320px]">
       <nav aria-label="Mission steps">
         <ol className="flex gap-1 overflow-x-auto lg:flex-col">
           {STEPS.map((t, i) => (
@@ -295,7 +295,7 @@ export function MissionLab() {
         </div>
       </Panel>
 
-      <aside className="space-y-6">
+      <aside className="space-y-6 lg:col-start-2 xl:col-start-auto">
         <Panel title="Orbit sketch">
           {mission?.r1 ? <OrbitDiagram r1={mission.r1} r2={mission.r2} kind={s.kind} /> : <p className="text-[13px] text-text-3">{s.kind === "custom" ? "A custom Δv has no orbit to draw." : "Enter altitudes to draw the orbits to scale."}</p>}
         </Panel>

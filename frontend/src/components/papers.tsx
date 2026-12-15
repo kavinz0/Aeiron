@@ -1,7 +1,7 @@
 "use client";
 import { ExternalLink, FolderPlus, MessageSquare, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, cx, Empty, ErrorState, inputBase, LoadingBlock, Panel } from "@/components/ui";
 import { api, ApiError, useApi } from "@/lib/api";
 
@@ -44,6 +44,9 @@ function Notes({ paper, onChange }: { paper: Paper; onChange: () => void }) {
 
 export function Papers() {
   const [q, setQ] = useState("");
+  // the global search links here with ?pq=<title>
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- read the URL once in the browser
+  useEffect(() => { const t = new URLSearchParams(location.search).get("pq"); if (t) setQ(t); }, []);
   const [topic, setTopic] = useState("");
   const [coll, setColl] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>(null);

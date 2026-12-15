@@ -131,7 +131,7 @@ export default function ProfilePage() {
               <h1 className="font-display text-[38px] leading-[1.05] tracking-[-0.01em]">{d.name}</h1>
               <p className="mt-2 text-[14px] text-text-2">{d.engine_type}{d.manufacturer && `, ${d.manufacturer}`}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={toggleFav} disabled={favBusy || !favs.data} aria-pressed={fav}>
                 <Star size={14} aria-hidden className={fav ? "fill-amber text-amber" : ""} />{fav ? "Favorited" : "Favorite"}
               </Button>

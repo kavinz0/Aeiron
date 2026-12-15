@@ -138,7 +138,7 @@ function View({ e, systems, papers, onEdit, onDeleted }: { e: Entry; systems: Sy
   return (
     <article className="space-y-5">
       <header className="space-y-2">
-        <h2 className="text-[20px] font-medium leading-tight text-text">{e.title}</h2>
+        <h2 className="text-[20px] font-medium leading-tight text-text [overflow-wrap:anywhere]">{e.title}</h2>
         <p className="text-[12px] text-text-3">Updated {when(e.updated_at)}{when(e.created_at) !== when(e.updated_at) && <> · created {when(e.created_at)}</>}</p>
         {e.tags.length > 0 && <p className="flex flex-wrap gap-1.5">{e.tags.map((t) => <span key={t} className="rounded-[var(--radius-control)] bg-surface-2 px-2 py-0.5 text-[12px] text-text-2">{t}</span>)}</p>}
       </header>
@@ -220,7 +220,7 @@ export function Notebook() {
               <button onClick={() => go(e.id)} aria-current={e.id === sel && mode !== "new" ? "true" : undefined}
                 className={cx("w-full cursor-pointer rounded-[var(--radius-control)] px-3 py-2.5 text-left transition-colors",
                   e.id === sel && mode !== "new" ? "bg-surface-2 shadow-[inset_0_0_0_1px_var(--line-strong)]" : "hover:bg-surface-2/60")}>
-                <span className="line-clamp-2 text-[13px] font-medium text-text">{e.title}</span>
+                <span className="line-clamp-2 text-[13px] font-medium text-text [overflow-wrap:anywhere]">{e.title}</span>
                 <span className="mt-0.5 flex items-center gap-2 text-[11px] text-text-3">
                   {new Date(e.updated_at).toLocaleDateString()}
                   {e.attachment && <span>{ATTACH[e.attachment.kind].label}</span>}

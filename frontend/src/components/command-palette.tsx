@@ -7,10 +7,10 @@ import type { SystemSummary } from "@/lib/types";
 import { NAV, QUICK_ACTIONS } from "./nav";
 import { cx } from "./ui";
 
-type Kind = "page" | "action" | "system";
+type Kind = "page" | "action" | "system" | "paper" | "note";
 type Item = { id: string; kind: Kind; label: string; hint?: string; href: string };
 const FILTERS: { k: Kind | "all"; label: string }[] = [
-  { k: "all", label: "All" }, { k: "system", label: "Systems" }, { k: "page", label: "Pages" }, { k: "action", label: "Actions" },
+  { k: "all", label: "All" }, { k: "system", label: "Systems" }, { k: "paper", label: "Papers" }, { k: "note", label: "Notebook" }, { k: "page", label: "Pages" }, { k: "action", label: "Actions" },
 ];
 const RECENT_KEY = "aerion.recentSearches";
 
@@ -38,11 +38,18 @@ function Palette({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (term.length < 2) return;
     const t = setTimeout(() => {
-      api<{ items: SystemSummary[] }>(`/api/systems?q=${encodeURIComponent(term)}`)
-        .then((r) => setFound({ term, items: r.items.slice(0, 8).map((s) => ({
-          id: `s:${s.slug}`, kind: "system" as const, label: s.name, hint: [s.manufacturer, s.category_label].filter(Boolean).join(" · "), href: `/database/${s.slug}`,
-        })) }))
-        .catch(() => setFound({ term, items: [] }));
+      const enc = encodeURIComponent(term);
+      Promise.all([
+        api<{ items: SystemSummary[] }>(`/api/systems?q=${enc}`).then((r) => r.items.slice(0, 8).map((s): Item => ({
+          id: `s:${s.slug}`, kind: "system", label: s.name, hint: [s.manufacturer, s.category_label].filter(Boolean).join(" · "), href: `/database/${s.slug}`,
+        }))).catch(() => []),
+        api<{ items: { id: string; title: string; year: number | null }[] }>(`/api/papers?q=${enc}`).then((r) => r.items.slice(0, 5).map((p): Item => ({
+          id: `r:${p.id}`, kind: "paper", label: p.title, hint: p.year ? String(p.year) : undefined, href: `/library?pq=${encodeURIComponent(p.title)}#papers`,
+        }))).catch(() => []),
+        api<{ items: { id: number; title: string; tags: string[] }[] }>(`/api/notebook?q=${enc}`).then((r) => r.items.slice(0, 5).map((e): Item => ({
+          id: `n:${e.id}`, kind: "note", label: e.title, hint: e.tags.join(", ") || undefined, href: `/notebook?e=${e.id}`,
+        }))).catch(() => []),
+      ]).then((groups) => setFound({ term, items: groups.flat() }));
     }, 160);
     return () => clearTimeout(t);
   }, [term]);
@@ -78,7 +85,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const kindLabel: Record<Kind, string> = { system: "System", page: "Page", action: "Action" };
+  const kindLabel: Record<Kind, string> = { system: "System", paper: "Paper", note: "Note", page: "Page", action: "Action" };
 
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Search Aerion" onKeyDown={onKey}>
@@ -89,12 +96,12 @@ function Palette({ onClose }: { onClose: () => void }) {
           <input
             value={q} onChange={(e) => { setQ(e.target.value); setCursor(0); }} autoFocus
             role="combobox" aria-expanded aria-controls="palette-list" aria-activedescendant={items[cursor] ? `opt-${cursor}` : undefined}
-            aria-label="Search systems, pages and actions" placeholder="Search systems, pages and actions"
+            aria-label="Search systems, papers, notes and pages" placeholder="Search systems, papers, notes and pages"
             className="h-12 w-full bg-transparent text-[14px] text-text placeholder:text-text-3 focus:outline-none focus-visible:outline-none"
           />
           <kbd className="num rounded border border-line-strong px-1.5 text-[10px] text-text-3">Esc</kbd>
         </div>
-        <div className="flex gap-1 border-b border-line px-3 py-2" role="tablist" aria-label="Filter results">
+        <div className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2" role="tablist" aria-label="Filter results">
           {FILTERS.map((f) => (
             <button key={f.k} role="tab" aria-selected={filter === f.k} onClick={() => { setFilter(f.k); setCursor(0); }}
               className={cx("h-7 cursor-pointer rounded-md px-2.5 text-[12px] transition-colors", filter === f.k ? "bg-surface-3 text-text" : "text-text-2 hover:bg-surface-2")}>
