@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -32,9 +32,16 @@ def ensure_db() -> None:
         return
     migrate.upgrade()
     with SessionLocal() as s:
+        # Serverless cold starts arrive together: on Postgres, one instance seeds while the others wait on a
+        # transaction-scoped lock (works through Neon's transaction pooler), then see the data and skip.
+        if s.get_bind().dialect.name == "postgresql":
+            s.execute(text("SELECT pg_advisory_xact_lock(724311)"))
         if s.scalar(select(System.id).limit(1)) is None:
             seed(s)
+        if s.get_bind().dialect.name == "postgresql":
+            s.execute(text("SELECT pg_advisory_xact_lock(724312)"))
         ensure_papers(s)
+        s.commit()
     _ready = True
 
 
