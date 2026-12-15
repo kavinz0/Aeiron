@@ -36,4 +36,4 @@ Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 
 Remaining: per-phase.
 
 ## Next exact task
-Hosted Postgres (Neon via Vercel Marketplace) is waiting on the owner to install it; until then user data on Vercel resets when the function's /tmp is recycled. After install: confirm DATABASE_URL/POSTGRES_URL is set, redeploy, and check that a notebook entry survives a redeploy.
+Hosted Postgres (Neon) connected 2026-12-15 and verified: rows written at 07:09 UTC survived two later production deploys. First-run migrate/seed is serialized with Postgres advisory transaction locks (concurrent cold starts had raced). No open infrastructure items.
