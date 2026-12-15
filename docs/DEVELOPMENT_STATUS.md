@@ -2,7 +2,7 @@
 
 _Recovery notes: read this first after a context reset._
 
-**Phase:** 3 complete → starting Phase 4.
+**Phase:** 4 complete → starting Phase 5.
 
 ## Completed
 - v1 platform live (see AUDIT.md for classification).
@@ -12,6 +12,7 @@ _Recovery notes: read this first after a context reset._
 - Phase 2: Alembic migrations (0001 baseline, 0002 favorites) with JSON backup before upgrades; favorites (API + list star + profile + filter); server pagination (page/page_size, unpaged still supported); JSON import alongside CSV; near-duplicate name and value-discrepancy warnings on import; source discrepancies on profiles (same parameter/condition/operating point/note, >1% apart: RD-180 mass, Vulcain 2 vacuum thrust); Overview rebuilt (hero, Explore/Mission/Search actions, completeness, dataset health, Isp strip by condition, technologies with gaps); primary buttons use accent; breadcrumb shows record names.
 - Phase 3: procedural models for every category (new: afterburning turbojet, turboprop, ramjet, airframe-integrated scramjet, hybrid rocket; ramjet/hybrid labelled as having no linked records). Viewer adds conceptual flow particles (path, duct radius and speed per model; amber after the heat-addition point, cyan for electric; labelled "Not a simulation"), component visibility panel, fullscreen, performance readout (fps, draw calls, triangles), label collision avoidance (re-laid out after fonts load). Parts whose materials were created outside their Part (nacelle vanes, solid/hybrid grain, turbopump volutes) now highlight, fade and clip with it. LOD: particle count, lathe segments, blade counts and shadows scale with the quality setting; WebGL fallback unchanged.
 
+- Phase 4: Simulation Studio on /analysis (#studio): all six calculator relations mirrored client-side in lib/sim.ts with the backend's refusals; ± input ranges give worst-case corner bounds (labelled not statistical); sensitivity sweep chart with band from other inputs; ±10% one-at-a-time sensitivity bars; fill inputs from a stored record at one condition (origin noted, dropped on edit); scenarios saved in this browser (moves to the Notebook in Phase 8) and shareable as ?s= links. Unit converter panel (force, mass, power, pressure, length, TSFC, BSFC).
 ## Decisions
 - Palette from the brief; Newsreader kept for titles only; Geist/Geist Mono for UI and numbers.
 - Migrations: Alembic with a JSON export backup before each upgrade.
@@ -25,8 +26,8 @@ _Recovery notes: read this first after a context reset._
 - Live data resets until Postgres is connected.
 
 ## Tests
-Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 12, tsc, eslint, build, screenshots 1440/390 of Overview, Database, profile, Explorer (all 10 models, flow, section, explode + hidden part).
+Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 17, tsc, eslint, build, screenshots 1440/390 of Overview, Database, profile, Explorer (all 10 models, flow, section, explode + hidden part).
 Remaining: per-phase.
 
 ## Next exact task
-Phase 4: Workbench and Simulation Studio on /analysis: unit converter, stated formulas and assumptions per calculator, sensitivity sweep (one input varied, chart), uncertainty band from input ranges, saved scenarios with reproducible inputs (URL-encoded), no new data invented.
+Phase 5: Comparison Studio on /compare: radar (normalised per parameter, only parameters every selected system has at one condition), trade-off scatter, historical timeline (first operational), data-quality grid per system, rule-based insights that state differences without naming a winner.

@@ -3,6 +3,7 @@ import { Calculator } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AXIS, baseLayout, Chart } from "@/components/chart";
+import { SimulationStudio, UnitConverter } from "@/components/studio";
 import { GRADE_TEXT, GradeBadge, KindLegend, KindMark } from "@/components/provenance";
 import { Button, cx, ErrorState, inputBase, inputCls, LoadingBlock, PageHeader, Panel, Segmented } from "@/components/ui";
 import { api, ApiError, useApi } from "@/lib/api";
@@ -193,6 +194,7 @@ export default function AnalysisPage() {
           </div>
           <div className="space-y-6">
             <CalcPanel />
+            <UnitConverter />
             <Panel title="How to read these numbers" pad={false}>
               {EXPLAIN.map(([q, a]) => (
                 <details key={q} className="group border-b border-line last:border-0">
@@ -206,6 +208,7 @@ export default function AnalysisPage() {
           </div>
         </div>
       )}
+      <div className="mt-6"><SimulationStudio /></div>
     </div>
   );
 }
