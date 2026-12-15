@@ -2,7 +2,7 @@
 
 _Recovery notes: read this first after a context reset._
 
-**Phase:** 2 complete → starting Phase 3.
+**Phase:** 3 complete → starting Phase 4.
 
 ## Completed
 - v1 platform live (see AUDIT.md for classification).
@@ -10,6 +10,7 @@ _Recovery notes: read this first after a context reset._
 - Postgres support in backend (6bc8248); waiting on Kavin to install Neon in Vercel.
 - Phase 1: palette tokens swapped app-wide, sidebar with Mission Lab and Notebook (honest "not built yet" pages), top bar with breadcrumbs, Cmd+K palette (systems via API, pages, actions, recent searches, filters, keyboard nav), quick actions, notifications from /api/notifications, workspace menu. Timestamps now emitted with UTC offset.
 - Phase 2: Alembic migrations (0001 baseline, 0002 favorites) with JSON backup before upgrades; favorites (API + list star + profile + filter); server pagination (page/page_size, unpaged still supported); JSON import alongside CSV; near-duplicate name and value-discrepancy warnings on import; source discrepancies on profiles (same parameter/condition/operating point/note, >1% apart: RD-180 mass, Vulcain 2 vacuum thrust); Overview rebuilt (hero, Explore/Mission/Search actions, completeness, dataset health, Isp strip by condition, technologies with gaps); primary buttons use accent; breadcrumb shows record names.
+- Phase 3: procedural models for every category (new: afterburning turbojet, turboprop, ramjet, airframe-integrated scramjet, hybrid rocket; ramjet/hybrid labelled as having no linked records). Viewer adds conceptual flow particles (path, duct radius and speed per model; amber after the heat-addition point, cyan for electric; labelled "Not a simulation"), component visibility panel, fullscreen, performance readout (fps, draw calls, triangles), label collision avoidance (re-laid out after fonts load). Parts whose materials were created outside their Part (nacelle vanes, solid/hybrid grain, turbopump volutes) now highlight, fade and clip with it. LOD: particle count, lathe segments, blade counts and shadows scale with the quality setting; WebGL fallback unchanged.
 
 ## Decisions
 - Palette from the brief; Newsreader kept for titles only; Geist/Geist Mono for UI and numbers.
@@ -22,11 +23,10 @@ _Recovery notes: read this first after a context reset._
 
 ## Known issues
 - Live data resets until Postgres is connected.
-- Explorer: marker labels overlap at some camera angles (fix in Phase 3).
 
 ## Tests
-Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 12, tsc, eslint, build, screenshots 1440/390 of Overview, Database, profile.
+Done: backend 45 (SQLite + Postgres 16, incl. migration tests), frontend vitest 12, tsc, eslint, build, screenshots 1440/390 of Overview, Database, profile, Explorer (all 10 models, flow, section, explode + hidden part).
 Remaining: per-phase.
 
 ## Next exact task
-Phase 3: 3D lab: fix label collisions, add conceptual flow view (labelled), fullscreen, component visibility panel, view presets, perf monitor; models for hybrid, ramjet, turboprop, scramjet; electric plume refinement.
+Phase 4: Workbench and Simulation Studio on /analysis: unit converter, stated formulas and assumptions per calculator, sensitivity sweep (one input varied, chart), uncertainty band from input ranges, saved scenarios with reproducible inputs (URL-encoded), no new data invented.

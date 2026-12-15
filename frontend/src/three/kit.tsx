@@ -32,6 +32,7 @@ export interface ViewerState {
   explode: number; // 0..1
   section: boolean;
   labels: boolean;
+  hidden: ReadonlySet<string>;
   reducedMotion: boolean;
   quality: "high" | "balanced" | "low";
   order: Record<string, number>;
@@ -82,6 +83,8 @@ export function Part({ id, explode, anchor, children }: {
     invalidate();
   }, [mats, isSel, isHover, v.selected, v.section, invalidate]);
   useEffect(() => () => mats.forEach((m) => m.dispose()), [mats]);
+  const isHidden = v.hidden.has(id);
+  useEffect(() => { if (group.current) group.current.visible = !isHidden; invalidate(); }, [isHidden, invalidate]);
   const { register, registerAnchor } = v;
   useLayoutEffect(() => {
     register(id, group.current); registerAnchor(id, anchorRef.current);
@@ -91,6 +94,7 @@ export function Part({ id, explode, anchor, children }: {
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
+    g.visible = !v.hidden.has(id);
     const k = v.explode;
     if (v.reducedMotion) {
       g.position.set(explode[0] * k, explode[1] * k, explode[2] * k);
@@ -132,7 +136,8 @@ export function Lathe({ points, mat, segments }: { points: [number, number][]; m
   const v = useViewer();
   const g = useLathe(points, segments ?? (v.quality === "low" ? 32 : 72));
   useEffect(() => () => g.dispose(), [g]);
-  return <mesh geometry={g} material={useMat(mat)} castShadow receiveShadow />;
+  const glow = mat === "flame" || mat === "plume";
+  return <mesh geometry={g} material={useMat(mat)} castShadow={!glow} receiveShadow={!glow} />;
 }
 
 /** A ring of blades around the Y axis, drawn as one instanced mesh (one draw call). */

@@ -1,13 +1,13 @@
 "use client";
 import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Crosshair, Eye, EyeOff, Layers, Maximize2, RotateCcw, Scissors } from "lucide-react";
+import { Activity, Crosshair, Expand, Eye, EyeOff, Layers, ListChecks, Maximize2, RotateCcw, Scissors, Shrink, Wind } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useSettings } from "@/lib/settings";
 import { cx } from "@/components/ui";
-import { MODEL_BY_ID, type ModelId } from "./catalog";
+import { MODEL_BY_ID, type ModelDef, type ModelId } from "./catalog";
 import { damp, ViewerCtx, type ViewerState } from "./kit";
 import { EngineModel } from "./models";
 
@@ -86,6 +86,91 @@ function Scene({ id, quality, spin }: { id: ModelId; quality: "high" | "balanced
   );
 }
 
+// ---------------------------------------------------------------- conceptual flow particles
+function lerpTable(tab: [number, number][], t: number) {
+  if (t <= tab[0][0]) return tab[0][1];
+  for (let i = 1; i < tab.length; i++) {
+    if (t <= tab[i][0]) {
+      const [t0, v0] = tab[i - 1], [t1, v1] = tab[i];
+      return v0 + ((t - t0) / (t1 - t0)) * (v1 - v0);
+    }
+  }
+  return tab[tab.length - 1][1];
+}
+const COOL = new THREE.Color("#9cc4ff"), HOT = new THREE.Color("#ffb547"), ION = new THREE.Color("#00d5ff");
+
+/** Particles along the model's flow path. Shows direction and where energy is added; not a simulation. */
+function Flow({ flow, electric, count, animate }: { flow: ModelDef["flow"]; electric: boolean; count: number; animate: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const data = useMemo(() => {
+    const pts = flow.path.map((p) => new THREE.Vector3(...p));
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    const len = cum[cum.length - 1];
+    // stable pseudo-random seeds so the cloud looks the same on every mount
+    const seed = (i: number) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    const t = new Float32Array(count), a = new Float32Array(count), r = new Float32Array(count);
+    for (let i = 0; i < count; i++) { t[i] = seed(i); a[i] = seed(i + 999) * Math.PI * 2; r[i] = Math.sqrt(seed(i + 1999)); }
+    return { pts, cum, len, t, a, r };
+  }, [flow, count]);
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    return g;
+  }, [count]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  const mat = useMemo(() => new THREE.PointsMaterial({ size: 0.05, vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), []);
+  useEffect(() => () => mat.dispose(), [mat]);
+
+  const P = useMemo(() => new THREE.Vector3(), []), D = useMemo(() => new THREE.Vector3(), []);
+  const U = useMemo(() => new THREE.Vector3(), []), W = useMemo(() => new THREE.Vector3(), []), C = useMemo(() => new THREE.Color(), []);
+  const write = useCallback((dt: number) => {
+    const { pts, cum, len, t, a, r } = data;
+    const pos = geo.attributes.position as THREE.BufferAttribute, col = geo.attributes.color as THREE.BufferAttribute;
+    for (let i = 0; i < count; i++) {
+      t[i] += (lerpTable(flow.speed, t[i]) * dt * 1.4) / len;
+      if (t[i] > 1) t[i] -= 1;
+      const s = t[i] * len;
+      let k = 1;
+      while (k < cum.length - 1 && cum[k] < s) k++;
+      const f = (s - cum[k - 1]) / (cum[k] - cum[k - 1]);
+      P.lerpVectors(pts[k - 1], pts[k], f);
+      D.subVectors(pts[k], pts[k - 1]).normalize();
+      U.crossVectors(D, Math.abs(D.y) < 0.9 ? THREE.Object3D.DEFAULT_UP : W.set(1, 0, 0)).normalize();
+      W.crossVectors(D, U).normalize();
+      const rad = lerpTable(flow.radius, t[i]) * r[i];
+      if (flow.planar) P.addScaledVector(W, rad * Math.cos(a[i])).addScaledVector(U, flow.planar * (r[i] * 2 - 1) * Math.sign(Math.sin(a[i])));
+      else P.addScaledVector(U, rad * Math.cos(a[i])).addScaledVector(W, rad * Math.sin(a[i]));
+      pos.setXYZ(i, P.x, P.y, P.z);
+      if (electric) C.copy(ION);
+      else if (flow.heat === undefined || t[i] < flow.heat) C.copy(COOL);
+      else C.copy(HOT).lerp(COOL, Math.min(1, Math.max(0, (t[i] - flow.heat) / (1 - flow.heat)) * 0.45));
+      const fade = Math.min(1, t[i] * 12, (1 - t[i]) * 6);
+      col.setXYZ(i, C.r * fade, C.g * fade, C.b * fade);
+    }
+    pos.needsUpdate = true; col.needsUpdate = true;
+  }, [data, geo, count, flow, electric, P, D, U, W, C]);
+  useLayoutEffect(() => { write(0); invalidate(); }, [write, invalidate]);
+  useFrame((_, dt) => { if (animate) write(Math.min(dt, 0.05)); });
+  return <points geometry={geo} material={mat} frustumCulled={false} />;
+}
+
+/** Renderer counters for the performance readout: frame rate, draw calls, triangles. */
+function Stats({ out }: { out: React.RefObject<HTMLSpanElement | null> }) {
+  const gl = useThree((s) => s.gl);
+  const acc = useRef({ t: 0, n: 0 });
+  useFrame((_, dt) => {
+    const a = acc.current;
+    a.t += dt; a.n++;
+    if (a.t < 0.5 || !out.current) return;
+    const { calls, triangles } = gl.info.render;
+    out.current.textContent = `${Math.round(a.n / a.t)} fps · ${calls} draws · ${(triangles / 1000).toFixed(0)}k tris`;
+    a.t = 0; a.n = 0;
+  });
+  return null;
+}
+
 function hasWebGL() {
   try {
     const c = document.createElement("canvas");
@@ -107,18 +192,34 @@ type Anchors = Map<string, THREE.Object3D>;
 type Buttons = Map<string, HTMLElement>;
 const _v = new THREE.Vector3();
 
-/** Projects each part's anchor to canvas pixels and moves its DOM marker; runs only on rendered frames. */
-function MarkerProjector({ anchors, buttons }: { anchors: React.RefObject<Anchors>; buttons: React.RefObject<Buttons> }) {
-  const { camera, size } = useThree();
+/** Projects each part's anchor to canvas pixels and moves its DOM marker; runs only on rendered frames.
+ *  Overlapping markers are nudged apart vertically so labels stay readable from any angle. */
+function MarkerProjector({ anchors, buttons, hidden, labels }: { anchors: React.RefObject<Anchors>; buttons: React.RefObject<Buttons>; hidden: ReadonlySet<string>; labels: boolean }) {
+  const { camera, size, invalidate } = useThree();
+  // label widths change when fonts arrive or labels toggle; re-run the layout then
+  useEffect(() => { void document.fonts?.ready.then(() => invalidate()); }, [invalidate]);
+  useEffect(() => { requestAnimationFrame(() => invalidate()); }, [labels, invalidate]);
   useFrame(() => {
+    const live: { el: HTMLElement; x: number; y: number; w: number; h: number; z: number }[] = [];
     for (const [id, el] of buttons.current) {
       const a = anchors.current.get(id);
-      if (!a) { el.style.visibility = "hidden"; continue; }
+      if (!a || hidden.has(id)) { el.style.visibility = "hidden"; continue; }
       a.getWorldPosition(_v).project(camera);
-      const off = _v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05;
-      el.style.visibility = off ? "hidden" : "visible";
-      el.style.transform = `translate(${((_v.x + 1) / 2) * size.width}px, ${((1 - _v.y) / 2) * size.height}px) translate(-50%, -50%)`;
-      el.style.zIndex = String(Math.round((1 - _v.z) * 1000));
+      if (_v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05) { el.style.visibility = "hidden"; continue; }
+      live.push({ el, x: ((_v.x + 1) / 2) * size.width, y: ((1 - _v.y) / 2) * size.height, w: el.offsetWidth, h: el.offsetHeight, z: _v.z });
+    }
+    live.sort((p, q) => p.y - q.y);
+    const placed: typeof live = [];
+    for (const m of live) {
+      for (let guard = 0; guard < 8; guard++) {
+        const hit = placed.find((o) => Math.abs(o.x - m.x) < (o.w + m.w) / 2 + 4 && Math.abs(o.y - m.y) < (o.h + m.h) / 2 + 2);
+        if (!hit) break;
+        m.y = hit.y + (hit.h + m.h) / 2 + 2;
+      }
+      placed.push(m);
+      m.el.style.visibility = "visible";
+      m.el.style.transform = `translate(${m.x}px, ${m.y}px) translate(-50%, -50%)`;
+      m.el.style.zIndex = String(Math.round((1 - m.z) * 1000));
     }
   });
   return null;
@@ -134,6 +235,23 @@ export default function Viewer({ model, selected, onSelect, compact, autoRotate,
   const [explode, setExplode] = useState(false);
   const [section, setSection] = useState(false);
   const [labels, setLabels] = useState(!compact);
+  const [flowOn, setFlowOn] = useState(false);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [partsOpen, setPartsOpen] = useState(false);
+  const [statsOn, setStatsOn] = useState(false);
+  const [full, setFull] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const statsOut = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === root.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void root.current?.requestFullscreen?.().catch(() => {});
+  };
+  const toggleHidden = (id: string) => setHidden((h) => { const n = new Set(h); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const controls = useRef<OrbitImpl | null>(null);
   const parts = useRef(new Map<string, THREE.Object3D>());
   const anchors = useRef<Anchors>(new Map());
@@ -152,7 +270,7 @@ export default function Viewer({ model, selected, onSelect, compact, autoRotate,
     setGoal((g) => ({ pos, target: t, n: g.n + 1 }));
   }, [def, camGoal]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- camera follows the chosen model
-  useEffect(() => { goPreset("iso"); setExplode(false); setSection(false); }, [model, goPreset]);
+  useEffect(() => { goPreset("iso"); setExplode(false); setSection(false); setHidden(new Set()); }, [model, goPreset]);
 
   const focus = useCallback((id: string) => {
     const obj = parts.current.get(id);
@@ -166,11 +284,11 @@ export default function Viewer({ model, selected, onSelect, compact, autoRotate,
   }, []);
 
   const state: ViewerState = useMemo(() => ({
-    selected, hovered, setHovered, select: onSelect, explode: explode ? 1 : 0, section, labels, reducedMotion, quality,
+    selected, hovered, setHovered, select: onSelect, explode: explode ? 1 : 0, section, labels, hidden, reducedMotion, quality,
     order: Object.fromEntries(def.components.map((c, i) => [c.id, i + 1])),
     names: Object.fromEntries(def.components.map((c) => [c.id, c.name])),
     register, registerAnchor,
-  }), [selected, hovered, onSelect, explode, section, labels, reducedMotion, quality, def, register, registerAnchor]);
+  }), [selected, hovered, onSelect, explode, section, labels, hidden, reducedMotion, quality, def, register, registerAnchor]);
 
   if (webgl === false || lost || settings.quality === "static") {
     return (
@@ -186,13 +304,15 @@ export default function Viewer({ model, selected, onSelect, compact, autoRotate,
   }
 
   const spin = !!autoRotate && !reducedMotion;
+  const live = spin || ((flowOn || statsOn) && !reducedMotion);
+  const particles = quality === "high" ? 900 : quality === "balanced" ? 500 : 220;
   const tool = "grid size-8 cursor-pointer place-items-center rounded-[6px] text-text-2 transition-colors hover:bg-white/8 hover:text-text aria-pressed:bg-accent/20 aria-pressed:text-accent-ink";
   return (
     <ViewerCtx.Provider value={state}>
-      <div className={cx("relative overflow-hidden", className)}>
+      <div ref={root} className={cx("relative overflow-hidden", full && "bg-bg", className)}>
         {webgl === null ? <div className="skeleton absolute inset-0" /> : (
           <Canvas
-            frameloop={spin ? "always" : "demand"}
+            frameloop={live ? "always" : "demand"}
             shadows={quality === "high"}
             dpr={quality === "high" ? [1, 2] : quality === "balanced" ? [1, 1.5] : 1}
             gl={{ antialias: quality !== "low", powerPreference: "high-performance" }}
@@ -211,7 +331,9 @@ export default function Viewer({ model, selected, onSelect, compact, autoRotate,
             <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={2.4} maxDistance={18}
               enablePan={!compact} autoRotate={spin && !selected} autoRotateSpeed={0.5} maxPolarAngle={Math.PI * 0.92} />
             <Rig goal={goal} controls={controls} />
-            <MarkerProjector anchors={anchors} buttons={buttons} />
+            <MarkerProjector anchors={anchors} buttons={buttons} hidden={hidden} labels={labels} />
+            {flowOn && <Flow key={model} flow={def.flow} electric={def.family === "electric"} count={particles} animate={!reducedMotion} />}
+            {statsOn && <Stats out={statsOut} />}
           </Canvas>
         )}
         {webgl && (
@@ -242,18 +364,44 @@ export default function Viewer({ model, selected, onSelect, compact, autoRotate,
         <div role="toolbar" aria-label="3D view controls"
           className="absolute top-3 right-3 flex items-center gap-0.5 rounded-[8px] border border-white/10 bg-black/45 p-1 backdrop-blur-md">
           {!compact && (["iso", "side", "end", "top"] as Preset[]).map((p) => (
-            <button key={p} onClick={() => goPreset(p)} className="h-8 cursor-pointer rounded-[6px] px-2 text-[11px] text-text-2 transition-colors hover:bg-white/8 hover:text-text">
+            <button key={p} onClick={() => goPreset(p)} className="hidden h-8 sm:block cursor-pointer rounded-[6px] px-2 text-[11px] text-text-2 transition-colors hover:bg-white/8 hover:text-text">
               {{ iso: "3/4", side: "Side", end: "End", top: "Top" }[p]}
             </button>
           ))}
-          {!compact && <span aria-hidden className="mx-1 h-4 w-px bg-white/10" />}
+          {!compact && <span aria-hidden className="mx-1 hidden h-4 w-px bg-white/10 sm:block" />}
           <button className={tool} aria-pressed={explode} onClick={() => setExplode((e) => !e)} title="Exploded view" aria-label="Exploded view"><Layers size={16} strokeWidth={1.5} /></button>
           <button className={tool} aria-pressed={section} onClick={() => setSection((s) => !s)} title="Section cut" aria-label="Section cut"><Scissors size={16} strokeWidth={1.5} /></button>
+          <button className={tool} aria-pressed={flowOn} onClick={() => setFlowOn((f) => !f)} title="Conceptual flow" aria-label="Conceptual flow"><Wind size={16} strokeWidth={1.5} /></button>
+          {!compact && <button className={tool} aria-pressed={partsOpen} aria-expanded={partsOpen} onClick={() => setPartsOpen((o) => !o)} title="Show or hide components" aria-label="Show or hide components"><ListChecks size={16} strokeWidth={1.5} /></button>}
           <button className={tool} aria-pressed={labels} onClick={() => setLabels((l) => !l)} title="Labels" aria-label="Show labels">{labels ? <Eye size={16} strokeWidth={1.5} /> : <EyeOff size={16} strokeWidth={1.5} />}</button>
           <button className={tool} disabled={!selected} onClick={() => selected && focus(selected)} title="Focus selected component" aria-label="Focus selected component"><Crosshair size={16} strokeWidth={1.5} /></button>
           <button className={tool} onClick={() => { onSelect(null); goPreset("iso"); }} title="Reset camera" aria-label="Reset camera"><RotateCcw size={16} strokeWidth={1.5} /></button>
+          {!compact && <button className={cx(tool, "max-sm:hidden")} aria-pressed={statsOn} onClick={() => setStatsOn((o) => !o)} title="Performance readout" aria-label="Performance readout"><Activity size={16} strokeWidth={1.5} /></button>}
+          <button className={tool} aria-pressed={full} onClick={toggleFull} title={full ? "Exit full screen" : "Full screen"} aria-label={full ? "Exit full screen" : "Full screen"}>{full ? <Shrink size={16} strokeWidth={1.5} /> : <Expand size={16} strokeWidth={1.5} />}</button>
           {compact && <Link href={`/explorer?model=${model}`} className={tool} title="Open in Propulsion Explorer" aria-label="Open in Propulsion Explorer"><Maximize2 size={16} strokeWidth={1.5} /></Link>}
         </div>
+        {partsOpen && !compact && (
+          <div className="absolute top-14 right-3 w-60 rounded-[8px] border border-white/10 bg-black/70 p-2 text-[12px] backdrop-blur-md">
+            <div className="mb-1 flex items-center justify-between px-1 text-text-3">
+              <span>Visible components</span>
+              <button className="cursor-pointer rounded px-1 text-accent-ink hover:underline disabled:opacity-40" disabled={!hidden.size} onClick={() => setHidden(new Set())}>Show all</button>
+            </div>
+            {def.components.map((c, i) => (
+              <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-[6px] px-1 py-1 text-text-2 hover:bg-white/6 hover:text-text">
+                <input type="checkbox" className="accent-[#168bff]" checked={!hidden.has(c.id)} onChange={() => toggleHidden(c.id)} />
+                <span className="num w-4 text-text-3">{i + 1}</span>{c.name}
+              </label>
+            ))}
+          </div>
+        )}
+        {(flowOn || statsOn) && (
+          <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1 text-[11px]">
+            {statsOn && <span ref={statsOut} className="num w-fit rounded-[6px] bg-black/55 px-2 py-1 text-text-2">measuring…</span>}
+            {flowOn && <span className="w-fit max-w-[320px] rounded-[6px] bg-black/55 px-2 py-1 text-text-2">
+              Conceptual flow: direction{def.family === "electric" ? " of the ion stream" : " and where energy is added (amber)"}. Not a simulation.
+            </span>}
+          </div>
+        )}
       </div>
     </ViewerCtx.Provider>
   );
