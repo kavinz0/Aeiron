@@ -18,20 +18,39 @@ from .models import Base, SavedComparison, Source, Spec, System
 from .seed import seed
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
+_ready = False
+
+
+def ensure_db() -> None:
+    """Create tables and load the curated dataset into an empty database, once per process.
+
+    Called from lifespan and lazily per request, because serverless hosts may not run lifespan."""
+    global _ready
+    if _ready:
+        return
     Base.metadata.create_all(engine)
     with SessionLocal() as s:
         if s.scalar(select(System.id).limit(1)) is None:
-            seed(s)  # empty database: load the curated dataset
+            seed(s)
+    _ready = True
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    ensure_db()
     yield
+
+
+def session():
+    ensure_db()
+    yield from get_session()
 
 
 app = FastAPI(title="AERION API", version="1.0.0", lifespan=lifespan,
               description="Aerospace propulsion data with provenance. All values in SI units.")
 app.add_middleware(CORSMiddleware, allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
                    allow_methods=["*"], allow_headers=["*"])
-DB = Annotated[Session, Depends(get_session)]
+DB = Annotated[Session, Depends(session)]
 
 
 @app.exception_handler(SQLAlchemyError)
