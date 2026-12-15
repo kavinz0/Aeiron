@@ -67,9 +67,9 @@ function ModelSwap({ id, spin }: { id: ModelId; spin: boolean }) {
 function Scene({ id, quality, spin }: { id: ModelId; quality: "high" | "balanced" | "low"; spin: boolean }) {
   return (
     <>
-      <color attach="background" args={["#0a0d12"]} />
-      <fog attach="fog" args={["#0a0d12", 14, 30]} />
-      <hemisphereLight args={["#cfd8e6", "#0a0d12", 0.35]} />
+      <color attach="background" args={["#050a14"]} />
+      <fog attach="fog" args={["#050a14", 14, 30]} />
+      <hemisphereLight args={["#cfd8e6", "#050a14", 0.35]} />
       <directionalLight position={[5, 7, 4]} intensity={1.6} color="#f2efe9" castShadow={quality === "high"}
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} shadow-bias={-0.0004} />
       <directionalLight position={[-6, 2, -5]} intensity={1.3} color="#8db6ff" />

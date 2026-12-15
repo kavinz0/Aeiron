@@ -1,5 +1,5 @@
 "use client";
-import { NAV } from "@/components/shell";
+import { NAV } from "@/components/nav";
 import { Button, cx, inputBase, PageHeader, Segmented } from "@/components/ui";
 import { DEFAULTS, type Settings, useSettings } from "@/lib/settings";
 import { CHOICES, type Quantity } from "@/lib/units";

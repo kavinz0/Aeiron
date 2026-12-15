@@ -72,6 +72,12 @@ def overview(db: DB):
     return svc.overview(db)
 
 
+@app.get("/api/notifications")
+def notifications(db: DB, limit: int = Query(20, ge=1, le=100)):
+    """Workspace events worth surfacing (imports, saved comparisons, seed refreshes); page views are excluded."""
+    return svc.notifications(db, limit)
+
+
 @app.get("/api/facets")
 def facets(db: DB):
     return svc.facets(db)

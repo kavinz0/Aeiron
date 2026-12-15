@@ -82,10 +82,10 @@ function Context({ d }: { d: SystemDetail }) {
       return {
         type: "scatter", mode: "markers+text", name: mine ? d.name : `Other ${d.family_label.toLowerCase()}`,
         x: sub.map((p) => conv(p.x.value)), y: sub.map((p) => p.y.value), text: sub.map((p) => (mine ? "" : p.name)), textposition: "top center",
-        textfont: { size: 10, color: "#7d8898" },
+        textfont: { size: 10, color: "#7f90a6" },
         customdata: sub.map((p) => [p.name, p.condition]),
         hovertemplate: `%{customdata[0]}<br>%{customdata[1]}<br>Thrust %{x:,.4g} ${tu}<br>Isp %{y:,.4g} s<extra></extra>`,
-        marker: { size: mine ? 13 : 8, color: mine ? "#4c8dff" : FAMILY_HEX[d.family] + "66", line: { width: mine ? 2 : 0, color: "#e4e9f0" } },
+        marker: { size: mine ? 13 : 8, color: mine ? "#168bff" : FAMILY_HEX[d.family] + "66", line: { width: mine ? 2 : 0, color: "#f2f6fc" } },
       };
     };
     return {

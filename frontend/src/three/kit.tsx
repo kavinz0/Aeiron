@@ -14,13 +14,13 @@ const base = {
   heat: () => new THREE.MeshStandardMaterial({ color: "#5b4c45", metalness: 0.8, roughness: 0.42 }),
   propellant: () => new THREE.MeshStandardMaterial({ color: "#8f8a7d", metalness: 0, roughness: 0.9 }),
   moly: () => new THREE.MeshStandardMaterial({ color: "#a3a9b0", metalness: 0.95, roughness: 0.3, side: THREE.DoubleSide, alphaTest: 0.5 }),
-  plume: () => new THREE.MeshBasicMaterial({ color: "#5cc8da", transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  plume: () => new THREE.MeshBasicMaterial({ color: "#00d5ff", transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
   flame: () => new THREE.MeshBasicMaterial({ color: "#e9a23b", transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }),
 };
 export type MatKey = keyof typeof base;
 
 const SECTION_PLANE = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
-const ACCENT = new THREE.Color("#4c8dff");
+const ACCENT = new THREE.Color("#168bff");
 const BLACK = new THREE.Color("#000000");
 
 // ---------------------------------------------------------------- viewer state shared with parts

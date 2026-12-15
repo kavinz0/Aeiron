@@ -95,14 +95,14 @@ function RowChart({ c }: { c: Comparison }) {
         type: "scatter", mode: "markers+text", y: have.map((p) => p.s.name), x: have.map((p) => p.v!.value * f),
         marker: { color: have.map((p) => FAMILY_HEX[p.s.family]), symbol: have.map((p) => SYMBOL[p.v!.kind]), size: 12, line: { width: 1.5, color: have.map((p) => FAMILY_HEX[p.s.family]) } },
         text: have.map((p) => `${(p.v!.value * f).toLocaleString(undefined, { maximumSignificantDigits: 4 })} ${unit}`), textposition: "middle right", cliponaxis: false,
-        textfont: { family: "Geist Mono, ui-monospace, monospace", size: 11, color: "#a6b1bf" },
+        textfont: { family: "Geist Mono, ui-monospace, monospace", size: 11, color: "#a4b3c7" },
         customdata: have.map((p) => [p.v!.kind, p.v!.confidence]),
         hovertemplate: `%{y}<br>%{text}<br>%{customdata[0]}, grade %{customdata[1]}<extra></extra>`,
       }],
       layout: baseLayout({
         showlegend: false, margin: { l: 8, r: 96, t: 8, b: 40 },
         xaxis: { ...AXIS, type: row.unit === "-" ? "linear" : scale, exponentformat: "none", separatethousands: true, title: { ...AXIS.title, text: `${row.label}${unit ? ` (${unit})` : ""}, ${row.condition_label.toLowerCase()}` } },
-        yaxis: { ...AXIS, automargin: true, showgrid: false, range: [have.length - 0.5, -0.5], tickfont: { ...AXIS.tickfont, family: "Geist, ui-sans-serif, sans-serif", color: "#a6b1bf", size: 12 } },
+        yaxis: { ...AXIS, automargin: true, showgrid: false, range: [have.length - 0.5, -0.5], tickfont: { ...AXIS.tickfont, family: "Geist, ui-sans-serif, sans-serif", color: "#a4b3c7", size: 12 } },
       }),
       missing: pts.filter((p) => !p.v).map((p) => p.s.name),
     };

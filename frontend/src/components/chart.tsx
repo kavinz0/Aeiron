@@ -8,19 +8,19 @@ const loadPlotly = () => (plotlyPromise ??= import("plotly.js-basic-dist-min").t
 
 export const AXIS = {
   gridcolor: "rgba(196,212,232,0.07)", zerolinecolor: "rgba(196,212,232,0.12)", linecolor: "rgba(196,212,232,0.15)",
-  tickfont: { family: "Geist Mono, ui-monospace, monospace", size: 11, color: "#7d8898" },
-  title: { font: { size: 12, color: "#a6b1bf" }, standoff: 8 }, automargin: true, exponentformat: "SI" as const,
+  tickfont: { family: "Geist Mono, ui-monospace, monospace", size: 11, color: "#7f90a6" },
+  title: { font: { size: 12, color: "#a4b3c7" }, standoff: 8 }, automargin: true, exponentformat: "SI" as const,
 };
 
 export function baseLayout(extra: Record<string, unknown> = {}) {
   return {
     paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
-    font: { family: "Geist, ui-sans-serif, system-ui, sans-serif", color: "#a6b1bf", size: 12 },
+    font: { family: "Geist, ui-sans-serif, system-ui, sans-serif", color: "#a4b3c7", size: 12 },
     margin: { l: 56, r: 16, t: 12, b: 48 },
-    hoverlabel: { bgcolor: "#161d27", bordercolor: "rgba(196,212,232,0.2)", font: { color: "#e4e9f0", size: 12, family: "Geist, ui-sans-serif, sans-serif" }, align: "left" },
-    legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", font: { size: 12, color: "#a6b1bf" }, bgcolor: "rgba(0,0,0,0)" },
+    hoverlabel: { bgcolor: "#101f32", bordercolor: "rgba(164,179,199,0.22)", font: { color: "#f2f6fc", size: 12, family: "Geist, ui-sans-serif, sans-serif" }, align: "left" },
+    legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom", font: { size: 12, color: "#a4b3c7" }, bgcolor: "rgba(0,0,0,0)" },
     dragmode: "zoom", hovermode: "closest",
-    modebar: { bgcolor: "rgba(0,0,0,0)", color: "#7d8898", activecolor: "#e4e9f0" },
+    modebar: { bgcolor: "rgba(0,0,0,0)", color: "#7f90a6", activecolor: "#f2f6fc" },
     ...extra,
   };
 }

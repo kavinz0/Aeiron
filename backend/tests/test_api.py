@@ -45,3 +45,10 @@ def test_intelligence(client):
     assert any(g["type"] == "empty_category" and "hybrid" in g["text"] for g in i["gaps"])
     assert all(not s["summarisable"] or len(s["systems"]) >= 3 for s in i["category_stats"])
     assert sum(d["count"] for d in i["distribution"]) == 24
+
+
+def test_notifications_exclude_views(client):
+    assert client.get("/api/systems/f-1").status_code == 200  # records a "viewed" activity
+    rows = client.get("/api/notifications").json()
+    assert rows and all(r["action"] != "viewed" for r in rows)
+    assert rows[0]["action"] == "seeded"

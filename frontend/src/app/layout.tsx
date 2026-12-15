@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: { default: "Aerion: propulsion intelligence", template: "%s | Aerion" },
   description: "Explore, compare and analyse published aerospace propulsion data with full source provenance.",
 };
-export const viewport: Viewport = { themeColor: "#0a0d12", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#091321", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

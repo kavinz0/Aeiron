@@ -124,4 +124,4 @@ export function Dot({ color }: { color: string }) {
 export const FAMILY_COLOR: Record<string, string> = {
   chemical_rocket: "var(--fam-rocket)", electric: "var(--fam-electric)", air_breathing: "var(--fam-air)",
 };
-export const FAMILY_HEX: Record<string, string> = { chemical_rocket: "#5b9bff", electric: "#4fd1c5", air_breathing: "#c3cbd6" };
+export const FAMILY_HEX: Record<string, string> = { chemical_rocket: "#168bff", electric: "#00d5ff", air_breathing: "#a4b3c7" };

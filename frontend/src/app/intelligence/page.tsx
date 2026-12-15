@@ -122,14 +122,14 @@ function Timeline({ t, fam }: { t: Intel["timeline"]; fam: Record<string, string
         type: "scatter", mode: "markers+text", x: t.map((x) => x.year), y: t.map((x) => x.category_label),
         text: t.map((x) => x.name), // alternate label side within each row so neighbours in one category do not collide
         textposition: t.map((x, i) => (t.slice(0, i).filter((y) => y.category === x.category).length % 2 ? "bottom center" : "top center")), cliponaxis: false,
-        textfont: { size: 11, color: "#a6b1bf" },
-        marker: { size: 9, color: t.map((x) => FAMILY_HEX[fam[x.category]] ?? "#a6b1bf") },
+        textfont: { size: 11, color: "#a4b3c7" },
+        marker: { size: 9, color: t.map((x) => FAMILY_HEX[fam[x.category]] ?? "#a4b3c7") },
         customdata: t.map((x) => [x.name, x.note ?? ""]), hovertemplate: "<b>%{customdata[0]}</b><br>%{x}<br>%{customdata[1]}<extra></extra>",
       }],
       layout: baseLayout({
         showlegend: false, margin: { l: 8, r: 24, t: 16, b: 40 },
         xaxis: { ...AXIS, title: { ...AXIS.title, text: "First operational (year)" }, dtick: 10, exponentformat: "none", separatethousands: false, tickformat: "d" },
-        yaxis: { ...AXIS, automargin: true, categoryorder: "array", categoryarray: cats, tickfont: { ...AXIS.tickfont, family: "Geist, ui-sans-serif, sans-serif", color: "#a6b1bf", size: 12 } },
+        yaxis: { ...AXIS, automargin: true, categoryorder: "array", categoryarray: cats, tickfont: { ...AXIS.tickfont, family: "Geist, ui-sans-serif, sans-serif", color: "#a4b3c7", size: 12 } },
       }),
     };
   }, [t, fam]);
@@ -147,7 +147,7 @@ function Provenance({ p }: { p: Intel["provenance"] }) {
       {entries.map(([k, n]) => <span key={k} title={`${k}: ${n}`} style={{ width: `${(n / total) * 100}%`, background: color(k) }} />)}
     </div>
   );
-  const gradeColor: Record<string, string> = { A: "#e4e9f0", B: "#a6b1bf", C: "#5b6575", D: "#e9a23b" };
+  const gradeColor: Record<string, string> = { A: "#f2f6fc", B: "#a4b3c7", C: "#6d7e94", D: "#ffb547" };
   const kinds = Object.entries(p.kinds).sort((a, b) => b[1] - a[1]);
   const grades = (["A", "B", "C", "D"] as Grade[]).map((g) => [g, p.grades[g] ?? 0] as [string, number]);
   return (

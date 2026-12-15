@@ -6,6 +6,7 @@ import io
 import math
 import re
 from collections import defaultdict
+from datetime import datetime, timezone
 from statistics import median
 
 from sqlalchemy import func, select
@@ -32,6 +33,11 @@ def spec_dict(sp: Spec) -> dict:
         "source_id": sp.source_id, "source_type": src.source_type if src else None,
         "confidence": grade(sp.parameter, sp.kind, src.source_type if src else None, sp.condition, sp.flagged, sp.bound),
     }
+
+
+def iso(dt: datetime) -> str:
+    """UTC ISO string with offset; SQLite returns naive datetimes that were stored as UTC."""
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).isoformat()
 
 
 def source_dict(s: Source, related: list[str] | None = None) -> dict:
@@ -65,8 +71,8 @@ def summary_dict(sys: System) -> dict:
         "first_operational": sys.first_operational, "propellants": sys.propellants, "origin": sys.origin,
         "headline": heads, "confidence": summarize(grades), "spec_count": len(sys.specs),
         "source_count": len({s.source_id for s in sys.specs if s.source_id}),
-        "created_at": sys.created_at.isoformat() if sys.created_at else None,
-        "updated_at": sys.updated_at.isoformat() if sys.updated_at else None, "last_verified": sys.last_verified,
+        "created_at": iso(sys.created_at) if sys.created_at else None,
+        "updated_at": iso(sys.updated_at) if sys.updated_at else None, "last_verified": sys.last_verified,
     }
 
 
@@ -428,7 +434,7 @@ def overview(session: Session) -> dict:
         "saved_comparisons": session.scalar(select(func.count()).select_from(SavedComparison)),
         "recently_explored": [summary_dict(by_slug[s]) for s in recent_slugs if s in by_slug][:6],
         "recently_updated": [summary_dict(s) for s in sorted(rows, key=lambda s: s.updated_at, reverse=True)[:6]],
-        "activity": [{"action": a.action, "subject": a.subject, "at": a.at.isoformat()} for a in activity],
+        "activity": [{"action": a.action, "subject": a.subject, "at": iso(a.at)} for a in activity],
         "by_family": [{"key": k, "label": v, "count": sum(1 for s in rows if s.family == k)} for k, v in FAMILIES.items()],
     }
 
@@ -595,9 +601,14 @@ def save_comparison(session: Session, name: str, slugs: list[str]) -> dict:
     c = SavedComparison(name=name[:120], slugs=slugs)
     session.add(c)
     session.commit()
-    return {"id": c.id, "name": c.name, "slugs": c.slugs, "created_at": c.created_at.isoformat()}
+    return {"id": c.id, "name": c.name, "slugs": c.slugs, "created_at": iso(c.created_at)}
 
 
 def list_comparisons(session: Session) -> list[dict]:
-    return [{"id": c.id, "name": c.name, "slugs": c.slugs, "created_at": c.created_at.isoformat()}
+    return [{"id": c.id, "name": c.name, "slugs": c.slugs, "created_at": iso(c.created_at)}
             for c in session.scalars(select(SavedComparison).order_by(SavedComparison.created_at.desc()))]
+
+
+def notifications(session: Session, limit: int = 20) -> list[dict]:
+    rows = session.scalars(select(Activity).where(Activity.action != "viewed").order_by(Activity.at.desc()).limit(limit))
+    return [{"id": a.id, "action": a.action, "subject": a.subject, "at": iso(a.at)} for a in rows]
