@@ -52,3 +52,58 @@ def test_notifications_exclude_views(client):
     rows = client.get("/api/notifications").json()
     assert rows and all(r["action"] != "viewed" for r in rows)
     assert rows[0]["action"] == "seeded"
+
+
+def test_pagination_and_favorites(client):
+    r = client.get("/api/systems", params={"page": 2, "page_size": 10}).json()
+    assert r["total"] == 24 and r["pages"] == 3 and r["page"] == 2 and len(r["items"]) == 10
+    assert client.get("/api/systems", params={"page": 9, "page_size": 10}).json()["page"] == 3  # clamps
+    assert client.put("/api/favorites/rs-25").status_code == 200
+    assert client.put("/api/favorites/rs-25").status_code == 200  # idempotent
+    assert client.put("/api/favorites/nope").status_code == 404
+    assert client.get("/api/favorites").json() == ["rs-25"]
+    favs = client.get("/api/systems", params={"favorites": True}).json()
+    assert [s["slug"] for s in favs["items"]] == ["rs-25"] and favs["items"][0]["favorite"] is True
+    client.delete("/api/favorites/rs-25")
+    assert client.get("/api/favorites").json() == []
+
+
+ROW = {"system_slug": "test-thruster", "system_name": "Test thruster", "category": "hall", "parameter": "thrust",
+       "value": "0.09", "unit": "N", "condition": "operating_point", "kind": "measured", "operating_point": "1.35 kW",
+       "source_url": "https://example.org/paper"}
+
+
+def test_json_import_and_discrepancy(client):
+    import json
+    r = client.post("/api/import/preview", json={"csv": json.dumps([ROW])}).json()
+    assert r["ok"], r["errors"]
+    assert client.post("/api/import/commit", json={"csv": json.dumps({"rows": [ROW]})}).json()["added_specs"] == 1
+    other = {**ROW, "value": "0.1", "source_url": "https://example.org/other"}
+    prev = client.post("/api/import/preview", json={"csv": json.dumps([other])}).json()
+    assert any("discrepancy" in w["message"] for w in prev["warnings"])
+    client.post("/api/import/commit", json={"csv": json.dumps([other])})
+    d = client.get("/api/systems/test-thruster").json()
+    assert len(d["specs"]) == 2 and d["discrepancies"][0]["spread_pct"] == 11.1
+
+
+def test_json_import_rejects_bad_shapes(client):
+    for bad, msg in [("{not json", "Invalid JSON"), ('{"a": 1}', "list of row objects"), ('[{"colour": "red"}]', "Unknown field")]:
+        r = client.post("/api/import/preview", json={"csv": bad}).json()
+        assert not r["ok"] and msg in r["errors"][0]["message"]
+    assert client.post("/api/import/commit", json={"csv": "{not json"}).status_code == 422
+
+
+def test_near_duplicate_name_warns(client):
+    import json
+    row = {**ROW, "system_slug": "rs25-copy", "system_name": "RS 25", "category": "liquid_rocket"}
+    r = client.post("/api/import/preview", json={"csv": json.dumps([row])}).json()
+    assert any("rs-25" in w["message"] for w in r["warnings"])
+
+
+def test_overview_health_is_consistent(client):
+    o = client.get("/api/overview").json()
+    h = o["health"]
+    assert 0 < h["completeness_pct"] <= 100 and h["source_coverage_pct"] == 100.0
+    assert h["validation_issues"] == h["discrepancies"] + h["unspecified_condition"]
+    assert sum(t["count"] for t in o["technologies"]) == o["systems"]
+    assert all(p["condition"] in ("vacuum", "operating_point") for p in o["isp_points"])

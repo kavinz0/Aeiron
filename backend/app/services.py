@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import hashlib
 import io
 import math
@@ -13,8 +14,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from . import calc
-from .confidence import RULES, grade, summarize
-from .models import Activity, SavedComparison, Source, Spec, System
+from .confidence import CONDITION_SENSITIVE, RULES, grade, summarize
+from .models import Activity, Favorite, SavedComparison, Source, Spec, System
 from .params import CATEGORIES, CONDITIONS, FAMILIES, KINDS, PARAMETERS, STATUSES
 from .units import SI_UNIT, UnitError, quantity_of, to_si
 
@@ -153,8 +154,32 @@ def system_detail(session: Session, slug: str, record_view: bool = True) -> dict
         "first_operational_note": sys.first_operational_note, "first_operational_source": sys.first_operational_source,
         "specs": [spec_dict(s) for s in sys.specs], "derived": derived(sys), "sources": list(srcs.values()),
         "missing": [{"parameter": p, "label": PARAMETERS[p]["label"]} for p in expected if p not in present],
+        "discrepancies": discrepancies(sys.specs),
         "confidence_rules": RULES,
     }
+
+
+DISCREPANCY_TOL = 0.01  # values within 1% are treated as the same figure (rounding, unit conversion)
+
+
+def discrepancies(specs: list[Spec]) -> list[dict]:
+    """Same parameter, condition, operating point and condition note reported with materially different values.
+
+    Values the sources themselves distinguish (installed vs uninstalled, different flights) are not discrepancies.
+
+    Both values are kept; this only surfaces the disagreement so the reader can judge the sources."""
+    groups: dict[tuple, list[Spec]] = defaultdict(list)
+    for sp in specs:
+        groups[(sp.parameter, sp.condition, sp.operating_point or "", sp.condition_note or "")].append(sp)
+    out = []
+    for (param, cond, op, _note), sps in groups.items():
+        vals = [sp.value for sp in sps]
+        lo, hi = min(vals), max(vals)
+        if len(sps) > 1 and lo > 0 and (hi - lo) / lo > DISCREPANCY_TOL:
+            out.append({"parameter": param, "label": PARAMETERS[param]["label"], "condition": cond,
+                        "condition_label": CONDITIONS[cond], "operating_point": op or None,
+                        "spread_pct": round((hi - lo) / lo * 100, 1), "spec_ids": [sp.id for sp in sps]})
+    return out
 
 
 # ---------------------------------------------------------------- search
@@ -169,7 +194,7 @@ def search(session: Session, q: str | None = None, family: list[str] | None = No
            country: list[str] | None = None, status: list[str] | None = None, thrust_min: float | None = None,
            thrust_max: float | None = None, thrust_condition: str | None = None, isp_min: float | None = None,
            isp_max: float | None = None, power_min: float | None = None, power_max: float | None = None,
-           sort: str = "name", order: str = "asc") -> list[dict]:
+           sort: str = "name", order: str = "asc", favorites_only: bool = False) -> list[dict]:
     if sort not in SORTS:
         raise ValueError(f"Unsupported sort '{sort}'. Use one of: {', '.join(sorted(SORTS))}")
     rows = _load_all(session)
@@ -208,7 +233,28 @@ def search(session: Session, q: str | None = None, family: list[str] | None = No
     out.sort(key=key, reverse=(order == "desc" and sort not in ("thrust", "isp", "mass", "power")))
     if order == "desc" and sort not in ("thrust", "isp", "mass", "power"):
         out.sort(key=lambda d: (d.get(sort) or "") == "")  # stable: keep blanks last
-    return out
+    favs = favorite_slugs(session)
+    for d in out:
+        d["favorite"] = d["slug"] in favs
+    return [d for d in out if d["favorite"]] if favorites_only else out
+
+
+# ---------------------------------------------------------------- favorites
+def favorite_slugs(session: Session) -> set[str]:
+    return set(session.scalars(select(System.slug).join(Favorite, Favorite.system_id == System.id)))
+
+
+def set_favorite(session: Session, slug: str, on: bool) -> bool | None:
+    sys = session.scalar(select(System).where(System.slug == slug))
+    if sys is None:
+        return None
+    fav = session.scalar(select(Favorite).where(Favorite.system_id == sys.id))
+    if on and fav is None:
+        session.add(Favorite(system_id=sys.id))
+    elif not on and fav is not None:
+        session.delete(fav)
+    session.commit()
+    return on
 
 
 def facets(session: Session) -> dict:
@@ -436,7 +482,40 @@ def overview(session: Session) -> dict:
         "recently_updated": [summary_dict(s) for s in sorted(rows, key=lambda s: s.updated_at, reverse=True)[:6]],
         "activity": [{"action": a.action, "subject": a.subject, "at": iso(a.at)} for a in activity],
         "by_family": [{"key": k, "label": v, "count": sum(1 for s in rows if s.family == k)} for k, v in FAMILIES.items()],
+        "favorites": len(favorite_slugs(session)),
+        "health": dataset_health(rows),
+        "technologies": [{"key": k, "label": lab, "family": fam, "count": sum(1 for s in rows if s.category == k)}
+                         for k, (fam, lab) in CATEGORIES.items()],
+        "isp_points": [{"slug": s.slug, "name": s.name, "family": s.family, "value": sp.value, "condition": sp.condition,
+                        "operating_point": sp.operating_point, "bound": sp.bound}
+                       for s in rows for sp in s.specs
+                       if sp.parameter == "isp" and sp.condition in ("vacuum", "operating_point") and sp.bound != "~"],
     }
+
+
+def dataset_health(rows: list[System]) -> dict:
+    """Counts behind the Overview's dataset health panel; every number is derivable from the records."""
+    expected = present = 0
+    missing = unverified = unsourced = unspecified = discrepant = 0
+    for s in rows:
+        want = RELEVANT[s.family] if s.category != "turboprop" else RELEVANT_TURBOPROP
+        have = {sp.parameter for sp in s.specs}
+        expected += len(want)
+        present += sum(1 for p in want if p in have)
+        missing += sum(1 for p in want if p not in have)
+        discrepant += len(discrepancies(s.specs))
+        for sp in s.specs:
+            g = grade(sp.parameter, sp.kind, sp.source.source_type if sp.source else None, sp.condition, sp.flagged, sp.bound)
+            unverified += g == "D"
+            unsourced += sp.source_id is None
+            unspecified += sp.parameter in CONDITION_SENSITIVE and sp.condition == "unspecified"
+    total = sum(len(s.specs) for s in rows)
+    cutoff = datetime.now(timezone.utc).timestamp() - 30 * 86400
+    recent = sum(1 for s in rows if (s.updated_at if s.updated_at.tzinfo else s.updated_at.replace(tzinfo=timezone.utc)).timestamp() >= cutoff)
+    return {"completeness_pct": round(100 * present / expected, 1) if expected else 0.0,
+            "missing_specs": missing, "unverified_values": unverified, "recently_updated": recent,
+            "source_coverage_pct": round(100 * (total - unsourced) / total, 1) if total else 0.0,
+            "validation_issues": discrepant + unspecified, "discrepancies": discrepant, "unspecified_condition": unspecified}
 
 
 # ---------------------------------------------------------------- import / export
@@ -479,7 +558,43 @@ def export_json(session: Session) -> dict:
             "sources": [source_dict(s) for s in session.scalars(select(Source))]}
 
 
+class ImportFormatError(ValueError):
+    pass
+
+
+def to_csv_text(text: str) -> str:
+    """Accept CSV as-is, or JSON rows ([{...}] or {"rows": [...]}) using the CSV column names."""
+    t = text.lstrip("\ufeff").lstrip()
+    if not t.startswith(("[", "{")):
+        return text
+    try:
+        data = json.loads(t)
+    except json.JSONDecodeError as e:
+        raise ImportFormatError(f"Invalid JSON at line {e.lineno}, column {e.colno}: {e.msg}") from e
+    rows = data.get("rows") if isinstance(data, dict) else data
+    if isinstance(data, dict) and "systems" in data and rows is None:
+        raise ImportFormatError("This looks like a full Aerion export. Import takes rows: a list of objects with the template's column names")
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ImportFormatError('JSON must be a list of row objects, or {"rows": [...]}')
+    unknown = sorted({k for r in rows for k in r} - set(CSV_FIELDS))
+    if unknown:
+        raise ImportFormatError(f"Unknown field(s): {', '.join(unknown)}. Allowed: {', '.join(CSV_FIELDS)}")
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=CSV_FIELDS, lineterminator="\n")
+    w.writeheader()
+    w.writerows({k: "" if v is None else str(v) for k, v in r.items()} for r in rows)
+    return buf.getvalue()
+
+
+def _norm_name(n: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", n.lower())
+
+
 def validate_csv(session: Session, text: str) -> dict:
+    try:
+        text = to_csv_text(text)
+    except ImportFormatError as e:
+        return {"ok": False, "rows": [], "summary": {}, "warnings": [], "errors": [{"row": 0, "field": None, "message": str(e)}]}
     if not text.strip():
         return {"ok": False, "errors": [{"row": 0, "field": None, "message": "File is empty"}], "rows": [], "summary": {}}
     reader = csv.DictReader(io.StringIO(text.lstrip("﻿")))
@@ -489,8 +604,15 @@ def validate_csv(session: Session, text: str) -> dict:
     if missing_cols:
         return {"ok": False, "rows": [], "summary": {},
                 "errors": [{"row": 0, "field": c, "message": f"Missing required column '{c}'"} for c in missing_cols]}
-    existing = {(sp.system.slug, sp.parameter, sp.condition, round(sp.value, 9)) for s in _load_all(session) for sp in s.specs}
-    seed_slugs = {s.slug for s in _load_all(session) if s.origin == "seed"}
+    everything = _load_all(session)
+    existing = {(sp.system.slug, sp.parameter, sp.condition, round(sp.value, 9)) for s in everything for sp in s.specs}
+    by_point = defaultdict(list)
+    for s_ in everything:
+        for sp in s_.specs:
+            by_point[(s_.slug, sp.parameter, sp.condition, sp.operating_point or "")].append(sp.value)
+    seed_slugs = {s.slug for s in everything if s.origin == "seed"}
+    names = {_norm_name(s.name): s for s in everything}
+    name_warned = set()
     rows, errors, warnings, seen = [], [], [], set()
     for i, r in enumerate(reader, start=2):  # row 1 is the header
         r = {k: (v or "").strip() for k, v in r.items() if k}
@@ -543,7 +665,15 @@ def validate_csv(session: Session, text: str) -> dict:
                 warnings.append({"row": i, "field": None, "message": "Duplicate of an earlier row in this file; it will be skipped"})
             elif key in existing:
                 warnings.append({"row": i, "field": None, "message": "Already in the database; it will be skipped"})
+            else:
+                others = by_point.get((slug, p, r["condition"], r.get("operating_point", "")), [])
+                if any(abs(si - v) / v > DISCREPANCY_TOL for v in others if v > 0):
+                    warnings.append({"row": i, "field": "value", "message": "Differs from a value already stored for this point; both will be kept and shown as a discrepancy"})
             seen.add(key)
+        twin = names.get(_norm_name(r.get("system_name", "")))
+        if twin is not None and twin.slug != slug and slug not in name_warned:
+            name_warned.add(slug)
+            warnings.append({"row": i, "field": "system_name", "message": f"Same name as existing record '{twin.slug}'; check this is not a duplicate system"})
         if p in ("thrust", "isp", "power") and r.get("condition") == "unspecified":
             warnings.append({"row": i, "field": "condition", "message": "Condition not specified; value will be excluded from same-condition comparisons"})
         errors += errs
@@ -554,6 +684,7 @@ def validate_csv(session: Session, text: str) -> dict:
 
 
 def commit_csv(session: Session, text: str) -> dict:
+    text = to_csv_text(text)
     report = validate_csv(session, text)
     if not report["ok"]:
         raise ValueError("Import has errors; fix them and preview again")

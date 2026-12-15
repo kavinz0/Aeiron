@@ -110,3 +110,9 @@ def test_normalize_postgres_urls():
     assert normalize("postgres://u:p@h/db?sslmode=require") == "postgresql+psycopg://u:p@h/db?sslmode=require"
     assert normalize("postgresql://u@h/db").startswith("postgresql+psycopg://")
     assert normalize("sqlite:///x.db") == "sqlite:///x.db"
+
+
+def test_discrepancies_only_flag_comparable_values(client):
+    # RD-180 mass: two sources disagree; J58 installed vs uninstalled thrust is a stated difference, not a discrepancy.
+    assert [d["parameter"] for d in client.get("/api/systems/rd-180").json()["discrepancies"]] == ["mass"]
+    assert client.get("/api/systems/j58").json()["discrepancies"] == []

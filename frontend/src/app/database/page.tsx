@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, Columns3, Download, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronLeft, ChevronRight, Columns3, Download, SlidersHorizontal, Star, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -43,8 +43,10 @@ function Database() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- keep the box in sync with global search navigation
   useEffect(() => setQ(params.get("q") ?? ""), [params]);
-  const setParam = (mut: (p: URLSearchParams) => void) => {
+  // Any filter or sort change returns to page 1; paging itself passes keepPage.
+  const setParam = (mut: (p: URLSearchParams) => void, keepPage = false) => {
     const p = new URLSearchParams(params.toString());
+    if (!keepPage) p.delete("page");
     mut(p);
     router.replace(`/database${p.toString() ? `?${p}` : ""}`, { scroll: false });
   };
@@ -62,16 +64,40 @@ function Database() {
       if (r) { const u = params.get(`${r.key}_unit`) ?? r.def; const n = Number(v); if (isFinite(n) && v !== "") p.append(k, String(convert(n, u, r.key === "power" ? "W" : r.key === "thrust" ? "N" : "s"))); }
       else p.append(k, v);
     }
+    if (!p.has("page")) p.set("page", "1");
+    if (!p.has("page_size")) p.set("page_size", "25");
     return p.toString();
   }, [params]);
-  const { data, error, loading, reload } = useApi<{ items: SystemSummary[]; total: number }>(`/api/systems?${apiQuery}`);
-  const active = MULTI.flatMap((k) => params.getAll(k).map((v) => [k, v])).concat(RANGES.flatMap((r) => ["min", "max"].filter((b) => params.get(`${r.key}_${b}`)).map((b) => [`${r.key}_${b}`, params.get(`${r.key}_${b}`)!])));
+  const { data, error, loading, reload } = useApi<{ items: SystemSummary[]; total: number; page: number; pages: number; page_size: number }>(`/api/systems?${apiQuery}`);
+  const [favPending, setFavPending] = useState<Record<string, boolean>>({});
+  const [favError, setFavError] = useState<string | null>(null);
+  const isFav = (s: SystemSummary) => favPending[s.slug] ?? !!s.favorite;
+  const toggleFav = async (s: SystemSummary) => {
+    const next = !isFav(s);
+    setFavPending((m) => ({ ...m, [s.slug]: next }));
+    setFavError(null);
+    try {
+      await api(`/api/favorites/${s.slug}`, { method: next ? "PUT" : "DELETE" });
+      await reload();
+    } catch {
+      setFavError(`Couldn't update favorites for ${s.name}. Try again.`);
+    } finally {
+      setFavPending((m) => { const rest = { ...m }; delete rest[s.slug]; return rest; });
+    }
+  };
+  const favOnly = params.get("favorites") === "true";
+  const active = ((favOnly ? [["favorites", "true"]] : []) as string[][]).concat(MULTI.flatMap((k) => params.getAll(k).map((v) => [k, v])).concat(RANGES.flatMap((r) => ["min", "max"].filter((b) => params.get(`${r.key}_${b}`)).map((b) => [`${r.key}_${b}`, params.get(`${r.key}_${b}`)!]))));
   const toggle = (k: string, v: string) => setParam((p) => { const cur = p.getAll(k); p.delete(k); (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]).forEach((x) => p.append(k, x)); });
   const labelFor = (k: string, v: string) => k === "family" ? facets?.families.find((f) => f.key === v)?.label : k === "category" ? facets?.categories.find((f) => f.key === v)?.label : k === "status" ? facets?.statuses.find((f) => f.key === v)?.label : v;
 
   const filters = (
     <div className="flex flex-col gap-5">
       {facets && (<>
+        <fieldset><legend className="sr-only">Saved</legend>
+          <Check checked={favOnly} onChange={() => setParam((p) => (favOnly ? p.delete("favorites") : p.set("favorites", "true")))}>
+            <span className="flex items-center gap-2"><Star size={13} aria-hidden className="text-amber" />Favorites only</span>
+          </Check>
+        </fieldset>
         <fieldset><legend className="mb-1 text-[12px] text-text-3">Family</legend>
           {facets.families.map((f) => <Check key={f.key} checked={params.getAll("family").includes(f.key)} onChange={() => toggle("family", f.key)}><span className="flex items-center gap-2"><Dot color={FAMILY_COLOR[f.key]} />{f.label}</span><span className="num text-[11px] text-text-3">{f.count}</span></Check>)}
         </fieldset>
@@ -141,7 +167,7 @@ function Database() {
               {active.map(([k, v]) => (
                 <button key={k + v} onClick={() => setParam((p) => { if (MULTI.includes(k as typeof MULTI[number])) { const cur = p.getAll(k).filter((x) => x !== v); p.delete(k); cur.forEach((x) => p.append(k, x)); } else p.delete(k); })}
                   className="flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] border border-line-strong bg-surface-2 px-2 text-[12px] text-text-2 hover:text-text">
-                  {k.includes("_") ? `${k.replace("_", " ")} ${v}` : labelFor(k, v)}<X size={12} aria-hidden /><span className="sr-only">Remove filter</span>
+                  {k === "favorites" ? "Favorites" : k.includes("_") ? `${k.replace("_", " ")} ${v}` : labelFor(k, v)}<X size={12} aria-hidden /><span className="sr-only">Remove filter</span>
                 </button>
               ))}
               <button className="cursor-pointer px-1 text-[12px] text-text-3 hover:text-text" onClick={() => router.replace("/database")}>Clear all</button>
@@ -153,18 +179,25 @@ function Database() {
           </div>
 
           {error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? <LoadingBlock rows={8} /> : items.length === 0 ? (
-            <Empty title="No systems match these filters" action={<Button size="sm" onClick={() => router.replace("/database")}>Clear filters</Button>}>
-              Performance filters only match values stored at the selected condition. Missing values never count as a match.
-            </Empty>
+            favOnly && active.length === 1 && !q ? (
+              <Empty title="No favorites yet" action={<Button size="sm" onClick={() => router.replace("/database")}>Show all systems</Button>}>
+                Star a system in the list or on its profile to keep it here.
+              </Empty>
+            ) : (
+              <Empty title="No systems match these filters" action={<Button size="sm" onClick={() => router.replace("/database")}>Clear filters</Button>}>
+                Performance filters only match values stored at the selected condition. Missing values never count as a match.
+              </Empty>
+            )
           ) : (
             <div className={cx("overflow-x-auto rounded-[var(--radius-panel)] border border-line bg-surface transition-opacity", loading && "opacity-60")}>
-              <table className="w-full min-w-[1040px] border-collapse text-[13px]">
+              <table className="w-full min-w-[860px] border-collapse text-[13px]">
                 <thead>
                   <tr className="border-b border-line text-left text-[12px] text-text-3">
                     <th className="w-10 py-2.5 pl-4 font-normal"><span className="sr-only">Select for comparison</span></th>
+                    <th className="w-8 py-2.5 font-normal"><span className="sr-only">Favorite</span></th>
                     <th className="py-2.5 pr-4 font-normal">System</th>
                     <th className="py-2.5 pr-4 font-normal">Category</th>
-                    <th className="py-2.5 pr-4 font-normal">Origin</th>
+                    <th className="hidden py-2.5 pr-4 font-normal 2xl:table-cell">Origin</th>
                     <th className="py-2.5 pr-4 text-right font-normal">Thrust</th>
                     <th className="py-2.5 pr-4 text-right font-normal">Isp</th>
                     <th className="py-2.5 pr-4 text-right font-normal">Mass</th>
@@ -179,23 +212,44 @@ function Database() {
                         <input type="checkbox" aria-label={`Select ${s.name} for comparison`} checked={picked.includes(s.slug)} disabled={!picked.includes(s.slug) && picked.length >= 6}
                           onChange={() => setPicked((p) => (p.includes(s.slug) ? p.filter((x) => x !== s.slug) : [...p, s.slug]))} className="size-3.5 accent-[var(--accent)]" />
                       </td>
+                      <td className="py-2">
+                        <button onClick={() => toggleFav(s)} aria-pressed={isFav(s)} aria-label={isFav(s) ? `Remove ${s.name} from favorites` : `Add ${s.name} to favorites`}
+                          className="grid size-8 cursor-pointer place-items-center rounded-md text-text-3 transition-colors hover:bg-surface-3 hover:text-text">
+                          <Star size={15} strokeWidth={1.5} aria-hidden className={isFav(s) ? "fill-amber text-amber" : ""} />
+                        </button>
+                      </td>
                       <td className="py-2 pr-4">
                         <Link href={`/database/${s.slug}`} className="font-medium text-text hover:text-accent-ink">{s.name}</Link>
                         <div className="text-[12px] text-text-3">{s.manufacturer}</div>
                       </td>
                       <td className="py-2 pr-4 whitespace-nowrap text-text-2"><span className="flex items-center gap-2"><Dot color={FAMILY_COLOR[s.family]} />{s.category_label}</span></td>
-                      <td className="py-2 pr-4 whitespace-nowrap text-text-2">{s.country}<div className="text-[12px] text-text-3">{s.status_label}{s.first_operational ? `, ${s.first_operational.slice(0, 4)}` : ""}</div></td>
+                      <td className="hidden py-2 pr-4 whitespace-nowrap text-text-2 2xl:table-cell">{s.country}<div className="text-[12px] text-text-3">{s.status_label}{s.first_operational ? `, ${s.first_operational.slice(0, 4)}` : ""}</div></td>
                       {(["thrust", "isp", "mass", "power"] as const).map((k) => (
                         <td key={k} className="py-2 pr-4 text-right">
                           {s.headline[k] ? <><Value v={s.headline[k]!} />{(k === "thrust" || k === "isp") && <div className="num text-[11px] text-text-3">{cond(s.headline[k])}</div>}</> : <span className="text-text-3" aria-label="not available">–</span>}
                         </td>
                       ))}
-                      <td className="py-2 pr-4 whitespace-nowrap"><span className="flex items-center gap-2"><GradeBadge grade={s.confidence.overall} /><span className="num text-[11px] text-text-3">{s.spec_count} values, {s.source_count} src</span></span></td>
+                      <td className="py-2 pr-4 whitespace-nowrap"><span className="flex items-center gap-2"><GradeBadge grade={s.confidence.overall} /><span className="num hidden text-[11px] text-text-3 2xl:inline">{s.spec_count} values, {s.source_count} src</span></span></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+          )}
+          {favError && <p role="alert" className="text-[12px] text-danger">{favError}</p>}
+          {data && data.total > 0 && (
+            <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3 text-[12px] text-text-2">
+              <span className="num">{(data.page - 1) * data.page_size + 1}–{Math.min(data.page * data.page_size, data.total)} of {data.total}</span>
+              <div className="flex items-center gap-2">
+                <label className="sr-only" htmlFor="page-size">Rows per page</label>
+                <select id="page-size" value={data.page_size} onChange={(e) => setParam((p) => p.set("page_size", e.target.value))} className={cx(inputBase, "h-8 w-auto text-[12px]")}>
+                  {[...new Set([25, 50, 100, data.page_size])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} per page</option>)}
+                </select>
+                <Button size="sm" aria-label="Previous page" disabled={data.page <= 1} onClick={() => setParam((p) => p.set("page", String(data.page - 1)), true)}><ChevronLeft size={14} /></Button>
+                <span className="num">Page {data.page} of {data.pages}</span>
+                <Button size="sm" aria-label="Next page" disabled={data.page >= data.pages} onClick={() => setParam((p) => p.set("page", String(data.page + 1)), true)}><ChevronRight size={14} /></Button>
+              </div>
+            </nav>
           )}
           <p className="text-[12px] text-text-3">Thrust shows the preferred condition for each system (sea level, then take-off, then vacuum). Open a record to see every condition. Sorting by a parameter places systems without that value last.</p>
         </div>

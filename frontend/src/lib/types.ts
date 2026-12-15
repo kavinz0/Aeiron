@@ -15,6 +15,7 @@ export interface SystemSummary {
   headline: Record<"thrust" | "isp" | "mass" | "power", Headline | null>;
   confidence: { counts: Record<Grade, number>; total: number; overall: Grade | null };
   spec_count: number; source_count: number; created_at: string | null; updated_at: string | null; last_verified: string | null;
+  favorite?: boolean;
 }
 export interface Source {
   id: string; title: string; organization: string; url: string; source_type: string; publication_date: string | null;
@@ -29,6 +30,7 @@ export interface SystemDetail extends SystemSummary {
   description: string | null; limitations: string | null; cycle: string | null; first_operational_note: string | null;
   first_operational_source: string | null; specs: Spec[]; derived: Derived[]; sources: Source[];
   missing: { parameter: string; label: string }[]; confidence_rules: Record<Grade, string>;
+  discrepancies: { parameter: string; label: string; condition: string; condition_label: string; operating_point: string | null; spread_pct: number; spec_ids: number[] }[];
 }
 export interface Facets {
   families: { key: string; label: string; count: number }[];

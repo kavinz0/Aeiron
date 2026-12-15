@@ -1,21 +1,28 @@
 "use client";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
+import { Orbit, Rotate3d, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ComponentList, ComponentPanel, Viewer } from "@/components/engine";
 import { SystemRow } from "@/components/system-bits";
-import { Button, Dot, Empty, ErrorState, FAMILY_COLOR, LoadingBlock, Panel } from "@/components/ui";
+import { Button, Dot, Empty, ErrorState, FAMILY_COLOR, LoadingBlock, Panel, cx } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import type { SystemSummary } from "@/lib/types";
 import { MODEL_BY_ID } from "@/three/catalog";
 
+interface Health {
+  completeness_pct: number; missing_specs: number; unverified_values: number; recently_updated: number;
+  source_coverage_pct: number; validation_issues: number; discrepancies: number; unspecified_condition: number;
+}
+interface IspPoint { slug: string; name: string; family: string; value: number; condition: string; operating_point: string | null; bound: string | null }
 interface Overview {
   systems: number; categories: number; category_total: number; families: number; sources: number; primary_sources: number;
   specs: number; saved_comparisons: number; recently_explored: SystemSummary[]; recently_updated: SystemSummary[];
   activity: { action: string; subject: string; at: string }[]; by_family: { key: string; label: string; count: number }[];
+  favorites: number; health: Health; technologies: { key: string; label: string; family: string; count: number }[]; isp_points: IspPoint[];
 }
 
 function ago(iso: string) {
@@ -45,7 +52,9 @@ function Readout({ o }: { o: Overview }) {
     ["Sources in the library", o.sources],
     ["Primary sources (agency, regulator, maker)", o.primary_sources],
     ["Values with provenance", o.specs],
+    ["Expected specifications present", Math.round(o.health.completeness_pct), <span key="p" className="text-text-3">%</span>],
     ["Saved comparisons", o.saved_comparisons],
+    ["Favorites", o.favorites],
   ];
   return (
     <dl ref={ref} className="divide-y divide-line">
@@ -78,11 +87,16 @@ export default function OverviewPage() {
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
         <div className="overflow-hidden rounded-[var(--radius-panel)] border border-line bg-bg">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line px-5 pt-5 pb-4">
-            <div className="max-w-[60ch]">
-              <h1 className="font-display text-[34px] leading-[1.08] tracking-[-0.01em]">Propulsion, with its sources attached</h1>
+            <div className="max-w-[62ch]">
+              <h1 className="font-display text-[38px] leading-[1.05] tracking-[-0.01em]">Explore. Analyze. Engineer.</h1>
               <p className="mt-2 text-[14px] text-text-2">
-                Published specifications for rocket, electric and air-breathing engines, each value marked with where it came from and how far to trust it.
+                Rocket, electric and air-breathing propulsion from published sources. Every value is marked with where it came from and how far to trust it.
               </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link href="/explorer"><Button variant="primary" size="sm"><Rotate3d size={14} aria-hidden />Explore propulsion</Button></Link>
+                <Link href="/mission"><Button size="sm"><Orbit size={14} aria-hidden />Open Mission Design Lab</Button></Link>
+                <Button size="sm" variant="ghost" onClick={() => window.dispatchEvent(new Event("aerion:open-palette"))}><Search size={14} aria-hidden />Search<kbd className="num ml-1 rounded border border-line-strong px-1 text-[10px] text-text-3">⌘K</kbd></Button>
+              </div>
             </div>
           </div>
           <div className="relative">
@@ -120,6 +134,14 @@ export default function OverviewPage() {
           )}
         </Panel>
       </section>
+
+      {o && o.systems > 0 && (
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
+          <DatasetHealth h={o.health} />
+          <IspOverview points={o.isp_points} />
+          <Technologies techs={o.technologies} />
+        </section>
+      )}
 
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
         <Panel title="Recently explored" aside={<Link href="/database" className="hover:text-text">Open database</Link>} pad={false}>
@@ -161,5 +183,94 @@ export default function OverviewPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+function HealthRow({ label, value, hint, href, tone }: { label: string; value: React.ReactNode; hint: string; href?: string; tone?: "amber" }) {
+  const body = (
+    <>
+      <span className="min-w-0">
+        <span className="block text-[13px] text-text">{label}</span>
+        <span className="block text-[12px] text-text-3">{hint}</span>
+      </span>
+      <span className={cx("num shrink-0 text-[16px]", tone === "amber" ? "text-amber" : "text-text")}>{value}</span>
+    </>
+  );
+  return (
+    <li>
+      {href ? <Link href={href} className="flex items-center justify-between gap-4 rounded-[var(--radius-control)] px-2 py-2 transition-colors hover:bg-surface-2">{body}</Link>
+        : <div className="flex items-center justify-between gap-4 px-2 py-2">{body}</div>}
+    </li>
+  );
+}
+
+function DatasetHealth({ h }: { h: Health }) {
+  return (
+    <Panel title="Dataset health" aside={<Link href="/intelligence" className="hover:text-text">Details</Link>} pad={false}>
+      <ul className="p-2">
+        <HealthRow label="Missing specifications" value={h.missing_specs} hint="Expected parameters no source has given yet" href="/intelligence" />
+        <HealthRow label="Unverified values" value={h.unverified_values} hint="Grade D: estimated, simulated or flagged by the source" tone={h.unverified_values ? "amber" : undefined} />
+        <HealthRow label="Validation issues" value={h.validation_issues} hint={`${h.discrepancies} source discrepancies, ${h.unspecified_condition} values without a stated condition`} tone={h.validation_issues ? "amber" : undefined} />
+        <HealthRow label="Source coverage" value={`${h.source_coverage_pct}%`} hint="Values linked to a citable source" />
+        <HealthRow label="Updated in the last 30 days" value={h.recently_updated} hint="Records added, imported or re-verified" />
+      </ul>
+    </Panel>
+  );
+}
+
+// Log-scale dot strip of specific impulse. Rockets at vacuum, electric at their stated operating point;
+// the two conditions are drawn on separate rows and never mixed.
+function IspOverview({ points }: { points: IspPoint[] }) {
+  const rows = [
+    { key: "chemical_rocket", label: "Chemical rockets, vacuum", pts: points.filter((p) => p.family === "chemical_rocket" && p.condition === "vacuum") },
+    { key: "electric", label: "Electric, operating point", pts: points.filter((p) => p.family === "electric" && p.condition === "operating_point") },
+  ];
+  const lo = Math.log10(100), hi = Math.log10(10000);
+  const x = (v: number) => 4 + ((Math.log10(v) - lo) / (hi - lo)) * 92;
+  const ticks = [100, 300, 1000, 3000, 10000];
+  return (
+    <Panel title="Specific impulse across the database" aside={<Link href="/analysis" className="hover:text-text">Performance map</Link>}>
+      <figure>
+        <div className="flex flex-col gap-5" role="img" aria-label={rows.map((r) => `${r.label}: ${r.pts.map((p) => `${p.name} ${Math.round(p.value)} s`).join(", ") || "no values"}`).join(". ")}>
+          {rows.map((r) => (
+            <div key={r.key}>
+              <p className="mb-2 flex items-center gap-2 text-[12px] text-text-2"><Dot color={FAMILY_COLOR[r.key]} />{r.label}<span className="num text-text-3">{r.pts.length}</span></p>
+              <div className="relative h-7 rounded-md bg-surface-2">
+                {ticks.map((t) => <span key={t} aria-hidden className="absolute inset-y-0 w-px bg-line" style={{ left: `${x(t)}%` }} />)}
+                {r.pts.map((p) => (
+                  <Link key={p.slug + p.value} href={`/database/${p.slug}`} title={`${p.name}: ${Math.round(p.value).toLocaleString("en-US")} s${p.operating_point ? ` at ${p.operating_point}` : ""}`}
+                    className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface transition-transform hover:scale-125"
+                    style={{ left: `${x(p.value)}%`, background: FAMILY_COLOR[r.key] }}>
+                    <span className="sr-only">{p.name}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="relative h-4" aria-hidden>
+            {ticks.map((t) => <span key={t} className="num absolute -translate-x-1/2 text-[11px] text-text-3" style={{ left: `${x(t)}%` }}>{t.toLocaleString("en-US")}</span>)}
+          </div>
+        </div>
+        <figcaption className="mt-3 text-[12px] text-text-3">Seconds, log scale. Approximate (~) values are left out. Hover a dot for the system; select it to open the record.</figcaption>
+      </figure>
+    </Panel>
+  );
+}
+
+function Technologies({ techs }: { techs: Overview["technologies"] }) {
+  return (
+    <Panel title="Technologies" aside={<Link href="/explorer" className="hover:text-text">Explorer</Link>} pad={false}>
+      <ul className="grid grid-cols-2 gap-px p-2">
+        {techs.map((t) => (
+          <li key={t.key}>
+            <Link href={`/explorer?category=${t.key}`} className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] px-2 py-2 text-[13px] transition-colors hover:bg-surface-2">
+              <span className="flex min-w-0 items-center gap-2 text-text-2"><Dot color={FAMILY_COLOR[t.family]} /><span className="truncate">{t.label}</span></span>
+              <span className={cx("num text-[12px]", t.count ? "text-text" : "text-text-3")}>{t.count || "gap"}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="px-4 pb-3 text-[12px] text-text-3">&ldquo;gap&rdquo; means no sourced record yet, not that the technology is unimportant.</p>
+    </Panel>
   );
 }

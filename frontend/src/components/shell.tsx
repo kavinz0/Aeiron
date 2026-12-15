@@ -153,8 +153,19 @@ function prettify(seg: string) {
   return decodeURIComponent(seg).replace(/-/g, " ").replace(/\b\w/, (c) => c.toUpperCase());
 }
 
+// Pages can name their last crumb (e.g. a system's real name) with setCrumb(label).
+export function setCrumb(label: string) {
+  window.dispatchEvent(new CustomEvent("aerion:crumb", { detail: { path: location.pathname, label } }));
+}
+
 function Breadcrumbs() {
   const path = usePathname();
+  const [named, setNamed] = useState<{ path: string; label: string } | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setNamed((e as CustomEvent<{ path: string; label: string }>).detail);
+    window.addEventListener("aerion:crumb", on);
+    return () => window.removeEventListener("aerion:crumb", on);
+  }, []);
   const current = NAV.find((n) => active(path, n.href));
   const rest = current && current.href !== "/" ? path.slice(current.href.length).split("/").filter(Boolean) : [];
   return (
@@ -167,7 +178,7 @@ function Breadcrumbs() {
           </li>
         )}
         {rest.map((seg, i) => (
-          <li key={i} className="flex min-w-0 items-center"><span aria-hidden className="mx-2">/</span><span aria-current="page" className="truncate text-text">{prettify(seg)}</span></li>
+          <li key={i} className="flex min-w-0 items-center"><span aria-hidden className="mx-2">/</span><span aria-current="page" className="truncate text-text">{i === rest.length - 1 && named?.path === path ? named.label : prettify(seg)}</span></li>
         ))}
         {current?.href === "/" && <li className="flex items-center"><span aria-hidden className="mx-2">/</span><span aria-current="page" className="text-text">Overview</span></li>}
       </ol>
@@ -186,8 +197,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((o) => !o); }
       else if (e.key === "/" && !typing) { e.preventDefault(); setPalette(true); }
     };
+    const open = () => setPalette(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("aerion:open-palette", open);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("aerion:open-palette", open); };
   }, []);
   useEffect(() => {
     if (!drawer) return;

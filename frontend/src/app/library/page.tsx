@@ -143,7 +143,7 @@ function ImportExport() {
             <a href="/api/export?format=json" download className="inline-flex h-9 items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-surface-2 px-3.5 text-[13px] font-medium text-text hover:bg-surface-3"><Download size={14} aria-hidden />JSON</a>
           </div>
           <h3 className="pt-4 font-medium text-text">Import your own values</h3>
-          <p>CSV in the export format. Each row needs a source URL. Curated records cannot be overwritten: imported data goes into new records marked as yours. Nothing is saved until you confirm the preview.</p>
+          <p>CSV in the template format, or JSON: a list of row objects with the same column names. Each row needs a source URL. Curated records cannot be overwritten: imported data goes into new records marked as yours. Exact duplicates are skipped, and values that disagree with stored ones are kept side by side as a discrepancy. Nothing is saved until you confirm the preview.</p>
           <Button size="sm" variant="ghost" className="-ml-3" onClick={() => download("aerion-import-template.csv", TEMPLATE, "text/csv")}><Download size={14} aria-hidden />Blank template</Button>
         </div>
 
@@ -155,13 +155,13 @@ function ImportExport() {
               className="flex flex-col items-start gap-3 rounded-[var(--radius-control)] border border-dashed border-line-strong p-6"
             >
               <FileUp size={18} aria-hidden className="text-text-3" />
-              <p className="text-[13px] text-text-2">{file ? <>Loaded <span className="text-text">{file}</span></> : "Drop a .csv file here, or choose one."}</p>
-              <input ref={input} type="file" accept=".csv,text/csv" className="sr-only" id="csv-file" onChange={(e) => onFile(e.target.files?.[0])} />
+              <p className="text-[13px] text-text-2">{file ? <>Loaded <span className="text-text">{file}</span></> : "Drop a .csv or .json file here, or choose one."}</p>
+              <input ref={input} type="file" accept=".csv,text/csv,.json,application/json" className="sr-only" id="csv-file" onChange={(e) => onFile(e.target.files?.[0])} />
               <Button size="sm" variant="quiet" onClick={() => input.current?.click()}>Choose file</Button>
             </div>
           ) : (
             <div className="space-y-2">
-              <label htmlFor="csv-paste" className="text-[12px] text-text-2">CSV text, header row first</label>
+              <label htmlFor="csv-paste" className="text-[12px] text-text-2">CSV with a header row, or a JSON array of rows</label>
               <textarea id="csv-paste" value={text} onChange={(e) => setText(e.target.value)} rows={8} spellCheck={false}
                 className={cx(inputCls, "num h-auto py-2 text-[12px]")} placeholder={TEMPLATE.trim()} />
               <Button variant="quiet" disabled={!text.trim() || busy} onClick={() => preview()}>Preview</Button>

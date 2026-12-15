@@ -89,13 +89,38 @@ def systems(db: DB, q: str | None = None, family: Annotated[list[str] | None, Qu
             status: Annotated[list[str] | None, Query()] = None, thrust_min: float | None = None,
             thrust_max: float | None = None, thrust_condition: str | None = None, isp_min: float | None = None,
             isp_max: float | None = None, power_min: float | None = None, power_max: float | None = None,
-            sort: str = "name", order: Literal["asc", "desc"] = "asc"):
+            sort: str = "name", order: Literal["asc", "desc"] = "asc", favorites: bool = False,
+            page: int | None = Query(None, ge=1), page_size: int = Query(25, ge=1, le=200)):
     try:
         items = svc.search(db, q, family, category, country, status, thrust_min, thrust_max, thrust_condition,
-                           isp_min, isp_max, power_min, power_max, sort, order)
+                           isp_min, isp_max, power_min, power_max, sort, order, favorites)
     except ValueError as e:
         bad(e)
-    return {"items": items, "total": len(items)}
+    total = len(items)
+    if page is None:  # unpaged: callers that need every match (palette, charts)
+        return {"items": items, "total": total}
+    pages = max(1, -(-total // page_size))
+    start = (min(page, pages) - 1) * page_size
+    return {"items": items[start:start + page_size], "total": total, "page": min(page, pages), "pages": pages, "page_size": page_size}
+
+
+@app.get("/api/favorites")
+def favorites(db: DB):
+    return sorted(svc.favorite_slugs(db))
+
+
+@app.put("/api/favorites/{slug}")
+def add_favorite(slug: str, db: DB):
+    if svc.set_favorite(db, slug, True) is None:
+        raise HTTPException(404, f"No propulsion system with id '{slug}'")
+    return {"slug": slug, "favorite": True}
+
+
+@app.delete("/api/favorites/{slug}")
+def remove_favorite(slug: str, db: DB):
+    if svc.set_favorite(db, slug, False) is None:
+        raise HTTPException(404, f"No propulsion system with id '{slug}'")
+    return {"slug": slug, "favorite": False}
 
 
 @app.get("/api/systems/{slug}")

@@ -42,7 +42,7 @@ export function Button({ variant = "quiet", size = "md", className, ...p }: BtnP
         "transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98]",
         "disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100",
         size === "sm" ? "h-8 px-3 text-[12px]" : "h-9 px-3.5 text-[13px]",
-        variant === "primary" && "bg-text text-bg hover:bg-white",
+        variant === "primary" && "bg-accent text-white hover:bg-[#2b97ff]",
         variant === "quiet" && "border border-line-strong bg-surface-2 text-text hover:border-text-3/50 hover:bg-surface-3",
         variant === "ghost" && "text-text-2 hover:bg-surface-2 hover:text-text",
         className,

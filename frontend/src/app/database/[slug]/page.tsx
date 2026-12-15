@@ -1,13 +1,14 @@
 "use client";
-import { ArrowLeft, Columns3, ExternalLink, Rotate3d } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Columns3, ExternalLink, Rotate3d, Star } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { setCrumb } from "@/components/shell";
 import { AXIS, baseLayout, Chart } from "@/components/chart";
 import { GRADE_TEXT, GradeBadge, KindLegend, KindMark } from "@/components/provenance";
 import { Button, Dot, Empty, ErrorState, FAMILY_COLOR, LoadingBlock, Panel } from "@/components/ui";
 import { useDisplay, Value } from "@/components/value";
-import { useApi } from "@/lib/api";
+import { api, useApi } from "@/lib/api";
 import { FAMILY_HEX, pairs } from "@/lib/plots";
 import { useSettings } from "@/lib/settings";
 import type { Grade, PerfPoint, Spec, SystemDetail } from "@/lib/types";
@@ -105,6 +106,14 @@ export default function ProfilePage() {
   const { data: d, error, loading, reload } = useApi<SystemDetail>(`/api/systems/${slug}`);
   const refs = useMemo(() => (d ? d.sources.map((s) => s.id) : []), [d]);
   const refNo = (id: string | null) => (id ? refs.indexOf(id) + 1 || null : null);
+  const favs = useApi<string[]>("/api/favorites");
+  useEffect(() => { if (d?.name) setCrumb(d.name); }, [d?.name]);
+  const [favBusy, setFavBusy] = useState(false);
+  const fav = !!favs.data?.includes(slug);
+  const toggleFav = async () => {
+    setFavBusy(true);
+    try { await api(`/api/favorites/${slug}`, { method: fav ? "DELETE" : "PUT" }); await favs.reload(); } finally { setFavBusy(false); }
+  };
 
   if (error) return <div className="max-w-xl"><ErrorState error={error} onRetry={error.status === 404 ? undefined : reload} />{error.status === 404 && <Link href="/database" className="mt-3 inline-block text-[13px] text-accent-ink">Back to the database</Link>}</div>;
   if (loading || !d) return <LoadingBlock rows={10} label="Loading system profile" />;
@@ -122,6 +131,9 @@ export default function ProfilePage() {
               <p className="mt-2 text-[14px] text-text-2">{d.engine_type}{d.manufacturer && `, ${d.manufacturer}`}</p>
             </div>
             <div className="flex gap-2">
+              <Button size="sm" onClick={toggleFav} disabled={favBusy || !favs.data} aria-pressed={fav}>
+                <Star size={14} aria-hidden className={fav ? "fill-amber text-amber" : ""} />{fav ? "Favorited" : "Favorite"}
+              </Button>
               {model && <Link href={`/explorer?category=${d.category}`}><Button size="sm"><Rotate3d size={14} aria-hidden />View architecture</Button></Link>}
               <Button size="sm" variant="primary" onClick={() => router.push(`/compare?s=${d.slug}`)}><Columns3 size={14} aria-hidden />Compare</Button>
             </div>
@@ -141,6 +153,15 @@ export default function ProfilePage() {
         <section className="flex flex-col gap-4">
           <H id="specifications">Technical specifications</H>
           <KindLegend />
+          {d.discrepancies.length > 0 && (
+            <div role="note" className="flex gap-3 rounded-[var(--radius-control)] border border-amber/30 bg-amber/5 px-4 py-3 text-[13px] text-text-2">
+              <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0 text-amber" />
+              <div>
+                <p className="text-text">Sources disagree on {d.discrepancies.map((x) => `${x.label.toLowerCase()} (${x.condition_label.toLowerCase()}, ${x.spread_pct}% apart)`).join("; ")}.</p>
+                <p className="mt-1 text-text-3">Both figures are kept with their own source below. Differences often come from engine variants, rating changes or rounding; check the references before relying on either.</p>
+              </div>
+            </div>
+          )}
           <SpecTable specs={d.specs} refNo={refNo} />
           <p className="text-[12px] text-text-3">Values are stored in SI and shown in your preferred units (Settings). The as-published column keeps the figure exactly as the source printed it.</p>
         </section>
